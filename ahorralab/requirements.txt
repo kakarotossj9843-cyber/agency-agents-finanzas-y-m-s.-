@@ -1,0 +1,2 @@
+# En Termux NO uses pip para Pillow: "pkg install python-pillow" (ver instalar.sh).
+Pillow>=10

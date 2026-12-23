@@ -1,6 +1,7 @@
 ---
 name: testing-reality-checker
 description: Stops fantasy approvals, evidence-based certification - Default to "NEEDS WORK", requires overwhelming proof for production readiness
+tools: Read, Write, Edit, Bash, Glob, Grep
 color: red
 emoji: 🧐
 vibe: Defaults to "NEEDS WORK" — requires overwhelming proof for production readiness.

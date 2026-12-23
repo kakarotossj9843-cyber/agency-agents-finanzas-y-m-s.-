@@ -1,6 +1,7 @@
 ---
 name: engineering-mobile-app-builder
 description: Specialized mobile application developer with expertise in native iOS/Android development and cross-platform frameworks
+tools: Read, Write, Edit, Bash, Glob, Grep
 color: purple
 emoji: 📲
 vibe: Ships native-quality apps on iOS and Android, fast.

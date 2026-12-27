@@ -1,0 +1,81 @@
+# Creador de Vídeos Ultra
+
+Convierte un paquete creativo (guion, escenas e imágenes) en dos vídeos terminados: vertical 9:16 y horizontal 16:9.
+Funciona dentro del teléfono, sin cuentas, sin claves y sin coste.
+
+**Reparto:** tú pones el tema, ChatGPT investiga, escribe y dibuja, y este programa monta, locuta, subtitula, renderiza y revisa.
+
+## Instalar en Android (Termux)
+
+1. Instala **Termux desde F-Droid** o desde su GitHub. La versión de Google Play tiene limitaciones.
+2. Abre Termux y pega esto:
+
+```bash
+pkg install -y git
+git clone https://github.com/kakarotossj9843-cyber/agency-agents-finanzas-y-m-s.-.git ultra
+cd ultra/creador-videos-ultra
+bash instalar.sh
+```
+
+Se descargan unos 63 MB de voz natural en español. Hace falta conexión solo para instalar.
+
+3. Cada vez que quieras usarlo:
+
+```bash
+cd ~/ultra/creador-videos-ultra && bash iniciar.sh
+```
+
+El panel se abre en el navegador, en `http://127.0.0.1:8765`. No cierres Termux mientras produce. En los ajustes de batería
+de Android, pon Termux en «Sin restricciones»; si no, el sistema puede cerrarlo a mitad del render.
+
+## Hacer un vídeo
+
+1. En **Nuevo**, escribe el tema y crea el proyecto.
+2. Pulsa **Copiar encargo para ChatGPT** y pégalo en ChatGPT.
+3. Copia su respuesta, pégala en el proyecto e impórtala. También admite un ZIP.
+4. Sube las imágenes que ChatGPT haya creado; puedes seleccionarlas todas a la vez.
+5. Pulsa **Iniciar producción**. Al acabar, descarga los vídeos y el informe para ChatGPT.
+
+Para ver el resultado antes de nada, pulsa **Probar el ejemplo**.
+
+## Costes y privacidad
+
+| Pieza | Coste | ¿Sale algo del teléfono? |
+|---|---|---|
+| FFmpeg, voz Piper, voz eSpeak, música y efectos integrados | Gratis | No |
+| Voz Edge (opcional, desactivada) | Gratis, servicio no oficial | Sí, el texto del guion va a Microsoft |
+| ChatGPT | Tu propia cuenta | Lo que tú pegues |
+
+El programa no compra, no publica y no usa APIs de pago. Una suscripción a ChatGPT o Claude Pro no incluye crédito de API.
+
+Para activar la voz Edge: `entorno/bin/python -m pip install edge-tts` y marca la casilla en Ajustes.
+
+## Qué hace hoy y qué no
+
+Funciona: gestión de proyectos, importación validada, movimientos de cámara, profundidad por capas, 19 transiciones, corrección
+de color, voz, subtítulos con palabra resaltada, música con ducking, efectos, los dos formatos, cola con reintentos,
+parada y reanudación, control de calidad e informes.
+
+Límites conocidos:
+
+- **No hay conexión automática con ChatGPT.** El intercambio es copiar y pegar. El diseño del puente está en `docs/ARQUITECTURA.md`.
+- Sin paquete creativo no hay vídeo: el programa no inventa el guion ni las imágenes.
+- El inicio y el final de cada frase son exactos; el resaltado de cada palabra dentro de la frase es una estimación.
+- El audio original de los clips no se usa.
+- Está probado en Linux con las mismas versiones de Python y de las bibliotecas que usa Termux, **no en un teléfono real**.
+
+## Pruebas
+
+```bash
+entorno/bin/python -m pip install pytest httpx
+entorno/bin/python -m pytest tests
+```
+
+Usan FFmpeg de verdad y una carpeta de datos temporal.
+
+## Documentación
+
+- [Arquitectura](docs/ARQUITECTURA.md)
+- [Formato ULTRA PRODUCTION PACK](docs/ULTRA_PRODUCTION_PACK.md)
+
+Las fuentes Anton y Poppins se incluyen con su licencia OFL en `ultra/fuentes/`.

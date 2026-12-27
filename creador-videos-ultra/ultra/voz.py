@@ -1,0 +1,219 @@
+"""Motor de voz. Cada frase se sintetiza por separado: así su inicio y fin en el vídeo son exactos."""
+import hashlib
+import importlib.util
+import json
+import os
+import re
+import shutil
+import tempfile
+import unicodedata
+import wave
+from pathlib import Path
+
+from . import config, ff, pack
+
+HZ = 48000
+PAUSA_FRASE = 0.28
+SALTO = b"\n"  # sin salto de línea final, eSpeak --stdin se come la última letra
+LUFS_VOZ = -18.0
+
+
+class ErrorVoz(Exception):
+    pass
+
+
+def _espeak():
+    return shutil.which("espeak-ng") or shutil.which("espeak")
+
+
+def modelos_piper():
+    v = [p.stem for p in config.VOCES.glob("*.onnx") if p.with_name(p.name + ".json").is_file()]
+    return sorted(v, key=lambda n: (n != "es_MX-claude-high", n))  # la que mejor vocaliza, primero
+
+
+def _hay(modulo):
+    return importlib.util.find_spec(modulo) is not None
+
+
+def proveedores(ajustes):
+    """Estado real de cada proveedor en este dispositivo."""
+    piper = bool(_espeak() and _hay("onnxruntime") and _hay("numpy") and modelos_piper())
+    return {
+        "piper": {"nombre": "Piper (natural, sin conexión)", "coste": "gratis", "disponible": piper,
+                  "voces": modelos_piper()},
+        "espeak": {"nombre": "eSpeak (robótica, sin conexión)", "coste": "gratis", "disponible": bool(_espeak()),
+                   "voces": ["es-419", "es"]},
+        "edge": {"nombre": "Edge (natural, envía el texto a Microsoft)", "coste": "gratis, servicio no oficial",
+                 "disponible": bool(_hay("edge_tts") and ajustes["permitir_voz_online"]),
+                 "voces": ["es-PE-AlexNeural", "es-PE-CamilaNeural", "es-MX-JorgeNeural", "es-ES-ElviraNeural"]},
+        "ninguna": {"nombre": "Sin voz (solo subtítulos y música)", "coste": "gratis", "disponible": True,
+                    "voces": []},
+    }
+
+
+def elegir(ajustes):
+    pr = proveedores(ajustes)
+    pedido = ajustes["voz_proveedor"]
+    if pedido == "auto":
+        pedido = next((p for p in ("piper", "espeak") if pr[p]["disponible"]), None)
+        if not pedido:
+            raise ErrorVoz("No hay motor de voz. Ejecuta instalar_termux.sh o elige «Sin voz» en Ajustes.")
+    if pedido not in pr or not pr[pedido]["disponible"]:
+        raise ErrorVoz(f"El proveedor de voz «{pedido}» no está disponible en este dispositivo.")
+    voces = pr[pedido]["voces"]
+    nombre = ajustes["voz_nombre"] if ajustes["voz_nombre"] in voces else (voces[0] if voces else "")
+    return pedido, nombre
+
+
+def frases(texto):
+    partes = re.split(r"(?<=[.!?…])[\"»”)]*\s+(?=[\"«“(¿¡]*[A-ZÁÉÍÓÚÑÜ0-9])", texto.strip())
+    return [p.strip() for p in partes if re.search(r"\w", p)]
+
+
+_sesiones = {}
+
+
+def _piper(texto, nombre, velocidad, salida, ej):
+    """Inferencia directa del modelo Piper: fonemas de eSpeak + ONNX Runtime (ambos son paquetes de Termux)."""
+    import numpy as np
+    import onnxruntime as ort
+    modelo = config.VOCES / f"{nombre}.onnx"
+    if nombre not in _sesiones:
+        op = ort.SessionOptions()
+        op.intra_op_num_threads = config.HILOS or min(4, os.cpu_count() or 2)
+        _sesiones.clear()
+        _sesiones[nombre] = (ort.InferenceSession(str(modelo), op, providers=["CPUExecutionProvider"]),
+                             json.loads(modelo.with_name(modelo.name + ".json").read_text(encoding="utf-8")))
+    sesion, conf = _sesiones[nombre]
+    mapa, ids = conf["phoneme_id_map"], []
+
+    def poner(simbolo):
+        for x in mapa.get(simbolo, ()):
+            ids.append(x)
+            ids.extend(mapa["_"])
+
+    ids += mapa["^"] + mapa["_"]
+    for trozo, signo in re.findall(r"([^,;:.!?…]+)([,;:.!?…]*)", texto):
+        if not re.search(r"\w", trozo):
+            continue
+        out, _ = ej.correr([_espeak(), "-q", "--ipa", "--stdin", "-v", conf["espeak"]["voice"]],
+                           entrada=trozo.strip().encode() + SALTO)
+        fon = re.sub(r"\([a-z-]+\)", "", " ".join(out.decode("utf-8").split()))
+        for ch in unicodedata.normalize("NFD", fon):
+            poner(ch)
+        poner({"…": "."}.get(signo[:1], signo[:1]) or ",")
+        poner(" ")
+    del ids[-1 - len(mapa["_"]):]  # sobra el espacio final
+    ids += mapa["$"]
+    inf = conf["inference"]
+    entrada = {"input": np.array([ids], np.int64), "input_lengths": np.array([len(ids)], np.int64),
+               "scales": np.array([inf["noise_scale"], inf["length_scale"] / velocidad, inf["noise_w"]], np.float32)}
+    if conf.get("num_speakers", 1) > 1:
+        entrada["sid"] = np.array([0], np.int64)
+    onda = sesion.run(None, entrada)[0].squeeze()
+    pico = max(0.01, float(abs(onda).max()))
+    with wave.open(str(salida), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(conf["audio"]["sample_rate"])
+        w.writeframes((onda * (30000 / pico)).astype("<i2").tobytes())
+
+
+def _sintetizar(prov, nombre, texto, velocidad, salida, ej):
+    if prov == "piper":
+        _piper(texto, nombre, velocidad, salida, ej)
+    elif prov == "espeak":
+        ej.correr([_espeak(), "-v", nombre or "es-419", "-s", int(155 * velocidad), "--stdin", "-w", salida],
+                  entrada=texto.encode() + SALTO)
+    elif prov == "edge":
+        import edge_tts
+        edge_tts.Communicate(texto, nombre, rate=f"{round((velocidad - 1) * 100):+d}%").save_sync(str(salida))
+
+
+def nivel(ruta, ej):
+    """Mide la sonoridad (LUFS) y el pico real con loudnorm, sin modificar el archivo."""
+    _, t = ej.ffmpeg(["-i", ruta, "-af", "loudnorm=print_format=json", "-f", "null", "-"], nivel="info")
+    d = json.loads(t[t.rindex("{"):t.rindex("}") + 1])
+    return {k: float(d[k]) if d[k] not in ("-inf", "inf") else -99.0
+            for k in ("input_i", "input_tp", "input_lra", "input_thresh", "target_offset")}
+
+
+SIN_SILENCIO = ("silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.03,areverse,"
+                "silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.06,areverse")
+
+
+def _palabras(texto, a, b):
+    """Reparte el tiempo de la frase entre sus palabras según su longitud (estimación)."""
+    ps = [p for p in texto.split() if p]
+    pesos = [len(re.sub(r"\W", "", p)) + 1.5 + (3 if p[-1] in ",;:" else 0) for p in ps]
+    k, t, r = (b - a) / (sum(pesos) or 1), a, []
+    for p, w in zip(ps, pesos):
+        r.append([p, round(t, 3), round(t + w * k, 3)])
+        t += w * k
+    return r
+
+
+def locutar(base, escena, ajustes, carpeta, ej):
+    """Devuelve {"wav", "dur", "frases": [{texto, a, b, palabras}]} para una escena; usa caché."""
+    texto = escena["narration"]
+    if not texto:
+        return {"wav": None, "dur": 0.0, "frases": []}
+    propio = pack.ruta_asset(base, escena.get("narration_audio"))
+    prov, nombre = ("archivo", str(propio)) if propio else elegir(ajustes)
+    vel = min(1.6, max(0.6, float(ajustes["voz_velocidad"])))
+    marca = [texto, prov, nombre, vel, propio.stat().st_mtime_ns if propio else 0]
+    h = hashlib.sha256(json.dumps(marca).encode()).hexdigest()[:16]
+    wav, meta = carpeta / f"{h}.wav", carpeta / f"{h}.json"
+    if meta.is_file():
+        d = json.loads(meta.read_text(encoding="utf-8"))
+        if not d["wav"] or wav.is_file():
+            return d
+    lista = frases(texto) or [texto]
+    fr, t = [], 0.0
+    if prov == "ninguna":
+        for f in lista:
+            d = max(1.2, len(f) / 15 / vel)
+            fr.append({"texto": f, "a": t, "b": t + d, "palabras": _palabras(f, t, t + d)})
+            t += d + PAUSA_FRASE
+        res = {"wav": None, "dur": t - PAUSA_FRASE, "frases": fr}
+    else:
+        with tempfile.TemporaryDirectory(dir=carpeta) as td:
+            td = Path(td)
+            union = td / "union.wav"
+            with wave.open(str(union), "wb") as w:
+                w.setnchannels(1)
+                w.setsampwidth(2)
+                w.setframerate(HZ)
+                partes = [texto] if prov == "archivo" else lista
+                for n, f in enumerate(partes):
+                    crudo, limpio = td / f"c{n}", td / f"l{n}.wav"
+                    if prov == "archivo":
+                        crudo = propio
+                    else:
+                        _sintetizar(prov, nombre, f, vel, crudo, ej)
+                    ej.ffmpeg(["-i", crudo, "-vn", "-af", SIN_SILENCIO, "-ar", HZ, "-ac", 1, "-c:a", "pcm_s16le",
+                               limpio], [limpio])
+                    with wave.open(str(limpio)) as r:
+                        d = r.getnframes() / HZ
+                        if d < 0.08:
+                            raise ErrorVoz(f"La voz salió vacía para: {f[:60]}")
+                        while datos := r.readframes(HZ):
+                            w.writeframes(datos)
+                    if prov == "archivo":  # sin marcas propias: reparto por longitud entre las frases
+                        total = sum(len(x) for x in lista)
+                        for x in lista:
+                            k = d * len(x) / total
+                            fr.append({"texto": x, "a": t, "b": t + k, "palabras": _palabras(x, t, t + k)})
+                            t += k
+                    else:
+                        fr.append({"texto": f, "a": t, "b": t + d, "palabras": _palabras(f, t, t + d)})
+                        t += d
+                        if n < len(partes) - 1:
+                            w.writeframes(bytes(2 * int(PAUSA_FRASE * HZ)))
+                            t += int(PAUSA_FRASE * HZ) / HZ
+            gan = max(-20.0, min(24.0, LUFS_VOZ - nivel(union, ej)["input_i"]))
+            ej.ffmpeg(["-i", union, "-af", f"volume={gan:.2f}dB,alimiter=limit=0.89:level=0:latency=1", "-ar", HZ,
+                       "-c:a", "pcm_s16le", wav], [wav])
+        res = {"wav": str(wav), "dur": t, "frases": fr}
+    pack.escribir_json(meta, res)
+    return res

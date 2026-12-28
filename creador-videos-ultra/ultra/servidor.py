@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
-from . import __version__, config, db, eleven, ff, ia, imagenes, pack, proyectos, tresd, voz
+from . import __version__, clips, config, db, eleven, ff, ia, imagenes, pack, proyectos, tresd, voz
 from .orquestador import Orquestador
 
 LOCALES = {"127.0.0.1", "localhost", "::1", "[::1]"}
@@ -70,7 +70,7 @@ def _error(codigo):
 
 app.add_exception_handler(proyectos.NoExiste, _error(404))
 app.add_exception_handler(proyectos.Ocupado, _error(409))
-for _c in (eleven.ErrorEleven, ia.ErrorIA, imagenes.SinRed, pack.ErrorPack, voz.ErrorVoz, ff.ErrorFF, ValueError):
+for _c in (clips.ErrorClip, eleven.ErrorEleven, ia.ErrorIA, imagenes.SinRed, pack.ErrorPack, voz.ErrorVoz, ff.ErrorFF, ValueError):
     app.add_exception_handler(_c, _error(400))
 
 
@@ -148,7 +148,8 @@ def estado():
             "ram_libre_mb": mem.get("MemAvailable"), "disco_libre_gb": round(d.free / 1e9, 1),
             "disco_total_gb": round(d.total / 1e9, 1), "nucleos": os.cpu_count(), "datos": str(config.HOME),
             "tareas_max": config.MAX_TAREAS, "voces": voz.proveedores(db.ajustes()),
-            "ia": ia.conectada(), "voz_motivo": voz.motivo_robotica(), "puente_chatgpt": "manual"}
+            "ia": ia.conectada(), "clips": {"conectada": clips.conectada(), "gastado_mes": clips.gastado_mes(),
+                                            "tope": config.GEMINI_TOPE}, "voz_motivo": voz.motivo_robotica(), "puente_chatgpt": "manual"}
 
 
 @app.get("/api/ajustes")
@@ -305,7 +306,7 @@ def plan_3d(pid: str, d: dict = Body(...)):
     if tipo and tipo not in tresd.MUNDOS:
         raise ValueError("Ese mundo 3D no existe")
     a = {**db.ajustes(), **op}
-    return tresd.plan(pid, a["calidad"], a["formatos"], ff.Ejecutor(), d.get("escena") or None, tipo)
+    return tresd.plan(pid, a["calidad"], a["formatos"], ff.Ejecutor(), d.get("escena") or None, tipo, d.get("excluir") or ())
 
 
 @app.post("/api/proyectos/{pid}/3d/cuadros")
@@ -349,7 +350,43 @@ def exportar(pid: str):
 # --- producciones ---
 @app.post("/api/proyectos/{pid}/producir")
 def producir(pid: str, d: dict = Body(default={})):
-    return orq.lanzar(pid, _limpiar_opciones(d, ("borrador", "musica", "imagenes")))
+    op, c = _limpiar_opciones(d, ("borrador", "musica", "imagenes")), d.get("clips")
+    if c:
+        proyectos.libre(pid)
+        op["clips"] = clips.autorizar(proyectos.carpeta(pid) / "pack", c)
+    return orq.lanzar(pid, op)
+
+
+@app.post("/api/producciones/{pid}/reanudar")
+def reanudar(pid: str):
+    """Sigue con las mismas opciones: también con el gasto en clips que ya se autorizó, sin ampliarlo."""
+    p = db.produccion(pid)
+    if not p:
+        raise proyectos.NoExiste("La producción no existe")
+    return orq.lanzar(p["proyecto"], p["opciones"])
+
+
+@app.get("/api/proyectos/{pid}/clips")
+def presupuesto_clips(pid: str, formatos: str, resolucion: str = "720p"):
+    """Lo que costarían los clips con IA. No gasta nada."""
+    proyectos.obtener(pid)
+    f = [x for x in config.FORMATOS if x in formatos.split(",")]
+    if not f or resolucion not in clips.PRECIO:
+        raise ValueError("Elige al menos un formato")
+    return clips.presupuesto(proyectos.carpeta(pid) / "pack", f, resolucion)
+
+
+@app.post("/api/proyectos/{pid}/escenas/{escena}/clip")
+def crear_clip(pid: str, escena: str, d: dict = Body(...)):
+    """Crea (y cobra) el clip de una sola escena, con el precio que el usuario acaba de aprobar."""
+    proyectos.obtener(pid)
+    proyectos.libre(pid)
+    base = proyectos.carpeta(pid) / "pack"
+    n, fallos = clips.crear(pid, base, clips.autorizar(base, {**d, "escenas": [escena]}), ff.Ejecutor())
+    proyectos.tocar(pid)
+    if fallos:
+        raise clips.ErrorClip("No se creó el clip: " + fallos[0][1])
+    return {"clips": n}
 
 
 @app.post("/api/producciones/{pid}/detener")

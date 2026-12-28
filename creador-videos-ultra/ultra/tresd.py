@@ -71,7 +71,7 @@ def proponer(escena, tipo=None):
     return d
 
 
-def plan(pid, calidad, formatos, ej, escena=None, tipo=None):
+def plan(pid, calidad, formatos, ej, escena=None, tipo=None, excluir=()):
     """Lista de clips por dibujar, con sus fotogramas exactos. Sintetiza antes la voz, que es la que fija el tiempo."""
     proyectos.libre(pid)
     carpeta, aj = proyectos.carpeta(pid), db.ajustes()
@@ -81,7 +81,7 @@ def plan(pid, calidad, formatos, ej, escena=None, tipo=None):
         raise proyectos.NoExiste("La escena no existe")
     pendientes = []
     for i, e in enumerate(p["escenas"]):
-        if escena and e["id"] != escena:
+        if escena and e["id"] != escena or e["id"] in excluir:
             continue
         pedido = mundo(e)[0]
         faltan = [f for f in formatos if escena or not (

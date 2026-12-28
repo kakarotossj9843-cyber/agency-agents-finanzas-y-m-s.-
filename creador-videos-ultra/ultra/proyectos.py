@@ -5,7 +5,7 @@ import time
 import uuid
 from pathlib import Path
 
-from . import config, db, pack, tresd
+from . import clips, config, db, pack, tresd
 
 
 class NoExiste(Exception):
@@ -147,10 +147,12 @@ def ficha(pid):
     if p["tiene_pack"]:
         p["informe"] = pack.validar(base, sondear=False)
         try:
-            for e in pack.cargar(base)["escenas"]:
+            contenido = pack.cargar(base)
+            for e in contenido["escenas"]:
                 rutas = {c: pack.ruta_asset(base, e.get(c)) for c in ("asset", "asset_vertical", "asset_horizontal")}
                 p["escenas"].append({
                     "mundo": tresd.mundo(e)[0] or tresd.proponer(e)["type"],
+                    "prompt_video": clips.prompt_de(e, contenido["edicion"]), "clip_s": clips.segundos(e),
                     **{k: e[k] for k in ("id", "duration", "narration", "on_screen_text", "visual_prompt", "camera",
                                          "transition")},
                     "archivos": {k: r.relative_to((base / "assets").resolve()).as_posix() for k, r in rutas.items() if r}})

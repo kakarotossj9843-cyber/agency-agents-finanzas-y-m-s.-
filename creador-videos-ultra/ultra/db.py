@@ -23,6 +23,9 @@ CREATE TABLE IF NOT EXISTS eventos(
   n INTEGER PRIMARY KEY, produccion TEXT NOT NULL, t REAL NOT NULL, nivel TEXT NOT NULL, texto TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS ev ON eventos(produccion, n);
 CREATE TABLE IF NOT EXISTS ajustes(clave TEXT PRIMARY KEY, valor TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS gastos(
+  n INTEGER PRIMARY KEY, autorizacion TEXT NOT NULL, proyecto TEXT NOT NULL, escena TEXT NOT NULL, lado TEXT NOT NULL,
+  prompt TEXT NOT NULL, usd REAL NOT NULL, estado TEXT NOT NULL, uri TEXT, archivo TEXT, creado REAL NOT NULL);
 """
 
 
@@ -57,6 +60,11 @@ def fila(sql, *args):
 def ejecutar(sql, *args):
     with abrir() as c:
         return c.execute(sql, args).rowcount
+
+
+def insertar(sql, *args):
+    with abrir() as c:
+        return c.execute(sql, args).lastrowid
 
 
 def produccion(pid):

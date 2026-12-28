@@ -203,7 +203,8 @@ class Render:
         color_fijo = VINETA_FILTRO if fija else ""
         if self._es_3d(entrada):  # su cámara ya se mueve y su luz ya está ajustada
             e, color = {**e, "camara": "static"}, ("," + LOOK[look]) if ed.get("look") in LOOK and LOOK[look] else ""
-        cam = e["camara"] if e["camara"] in pack.CAMARAS else ("static" if es_clip and not e["camara"] else "zoom_in")
+        # un clip ya trae su propio movimiento de cámara
+        cam = "static" if es_clip else e["camara"] if e["camara"] in pack.CAMARAS else "zoom_in"
         BW, BH = _par(W * S), _par(H * S)
         quieta = f",loop=loop=-1:size=1:start=0,setpts=N/{fps}/TB"
         if es_clip:
@@ -254,7 +255,7 @@ class Render:
         frente = pack.ruta_asset(self.base, cruda.get("foreground"))
         txt = subs.ass(e["frases"], e["rotulo"], e["voz_rel"], (e["n"] - e["d_out"]) / fps, e["d_in"] / fps,
                        self.formato, self.op)
-        h = _huella("v5", W, H, fps, self.cal, self.look, e["n"], e["d_in"], e["d_out"], e["camara"], e["editing"],
+        h = _huella("v6", W, H, fps, self.cal, self.look, e["n"], e["d_in"], e["d_out"], e["camara"], e["editing"],
                     _sello(ruta), _sello(frente) if frente else 0, txt)
         pref = self.dir / f"{self.etq}{i:03d}_{h}"
         pz = {"cuerpo": pref.with_name(pref.name + "_c.mp4")}

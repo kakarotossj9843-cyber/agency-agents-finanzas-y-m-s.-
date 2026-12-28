@@ -13,6 +13,7 @@ Panel web ──► API FastAPI ──► Orquestador (cola en SQLite, 1 tarea) 
 | `proyectos.py` | Crear, duplicar, archivar, recuperar, subir recursos |
 | `imagenes.py` | Fotos libres de Wikimedia Commons, sin repetir, con créditos |
 | `tresd.py`, `web/3d/mundos.js` | Escenas 3D: el navegador dibuja con WebGL y el servidor monta el clip exacto |
+| `clips.py` | Clips de vídeo con Gemini Omni Flash: autorización, tope mensual y registro de gastos |
 | `eleven.py` | Voz ElevenLabs opcional, con caché de frases pagadas |
 | `ia.py`, `conectar.py` | Imágenes con FLUX.2 en Cloudflare, cuota gratuita y alta de la clave |
 | `voz.py` | Proveedores de voz, una síntesis por frase, nivelado |
@@ -53,6 +54,8 @@ finales superan todas las pruebas.
 - **Dos escenas a la vez** con 4 núcleos y memoria libre; se cambia con `ULTRA_ESCENAS_A_LA_VEZ`.
 - **Voces sin su paquete.** `piper-tts` no publica binarios para Android; se usan directamente `espeak` y `python-onnxruntime`, que
   Termux sí ofrece.
+- **Gasto en clips.** Se apunta antes de pedir. Sin respuesta clara cuenta como gastado y no se repite; si solo falla la descarga,
+  se vuelve a bajar sin pagar. Reanudar no amplía lo autorizado.
 - **FastAPI 0.115 con Pydantic 1.10.** Las versiones nuevas obligan a compilar Rust en el teléfono.
 
 ## Seguridad

@@ -32,7 +32,7 @@ ALIAS = {
     "narration": ["narracion", "narración", "voiceover"], "on_screen_text": ["texto_en_pantalla", "screen_text"],
     "asset": ["image", "imagen", "clip", "file"], "visual_prompt": ["prompt", "prompt_visual", "image_prompt"],
     "camera": ["camera_movement", "movimiento_camara", "camara"], "transition": ["transicion", "transición"],
-    "sfx": ["efectos", "sound_effects"], "ambience": ["ambiente"], "search_query": ["busqueda", "búsqueda"], "world3d": ["mundo3d", "escena3d"], "editing": ["edicion", "edición"],
+    "sfx": ["efectos", "sound_effects"], "ambience": ["ambiente"], "search_query": ["busqueda", "búsqueda"], "video_prompt": ["prompt_video"], "world3d": ["mundo3d", "escena3d"], "editing": ["edicion", "edición"],
 }
 
 
@@ -442,6 +442,8 @@ los mismos rasgos de personajes y lugares.
 {{"type": "oceano", "hora": "noche"}}. Tipos: oceano (barco), fondo_marino (cable, ancla), globo (lugares: [[lat, lon]], \
 rutas: [[[lat, lon], [lat, lon]]]), montanas (nieve), ciudad (inundada, lluvia), espacio (anillos, color), particulas (color). \
 Los extras son true o false; todos admiten hora (dia, atardecer, noche) y tormenta.
+- "clip": true en las 4 escenas donde más importe el movimiento, incluida la primera. En ellas añade "video_prompt": en \
+inglés, qué se mueve, cómo se mueve la cámara, lugar y luz, en un solo plano y sin diálogos.
 - "on_screen_text": máximo 6 palabras, o vacío.
 - camera: {", ".join(CAMARAS)}
 - transition (entrada a la escena): {", ".join(TRANSICIONES)}

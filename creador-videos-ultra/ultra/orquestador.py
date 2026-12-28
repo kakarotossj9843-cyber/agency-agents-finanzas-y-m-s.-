@@ -6,7 +6,7 @@ import time
 import traceback
 import uuid
 
-from . import calidad, config, db, eleven, ff, ia, imagenes, pack, proyectos, render, sonido, subs, voz
+from . import calidad, clips, config, db, eleven, ff, ia, imagenes, pack, proyectos, render, sonido, subs, voz
 
 INTENTOS = 3  # por etapa, para fallos técnicos
 
@@ -158,6 +158,9 @@ class Produccion:
             raise Definitivo("Paquete no válido: " + "; ".join(inf["errores"][:6]))
         p = pack.cargar(self.base)
         self.estado("CREATIVE_READY", 0.02, f"Guion correcto: {inf['escenas']} escenas, {inf['duracion']:.0f} s")
+        gasto = self.clips(formatos) if self.op.get("clips") else 0
+        if gasto:
+            inf, p = pack.validar(self.base, formatos), pack.cargar(self.base)
         if self.op.get("imagenes") and any(f["campo"] == "asset" for f in inf["faltan"]):
             self.rellenar(p, [f["escena"] for f in inf["faltan"] if f["campo"] == "asset"], formatos)
             inf = pack.validar(self.base, formatos)
@@ -253,6 +256,7 @@ class Produccion:
         res = {
             "ok": ok, "duracion": round(plan["dur"], 2), "pedida": self.proy["duracion"], "calidad": cal, "fps": fps,
             "voz": f"{prov} {nombre}".strip(), "musica": info["musica"], "borrador": borrador and bool(inf["faltan"]),
+            "clips_usd": gasto,
             "segundos_proceso": round(time.time() - self.t0), "avisos": inf["avisos"] + plan["avisos"],
             "corregido": correcciones if ok else [], "qc": qc, "creditos": creditos,
             "videos": {f: {"archivo": v.name, "mb": round(v.stat().st_size / 1e6, 1)} for f, v in videos.items()},
@@ -272,6 +276,20 @@ class Produccion:
         for x in trabajo.iterdir():  # la exportación ya está verificada: solo se conserva la voz
             if x.name != "voz":
                 shutil.rmtree(x, ignore_errors=True) if x.is_dir() else x.unlink()
+
+    def clips(self, formatos):
+        """Clips con IA de Google ya autorizados. Devuelve los dólares gastados, según la tarifa de Google."""
+        aut = self.op["clips"]
+        try:
+            n, fallos = clips.crear(self.proy["id"], self.base, aut, self.ej, lambda i, t: db.actualizar(
+                self.pid, detalle=f"Creando clips con IA: {i} de {t}. Cada uno tarda uno o varios minutos"))
+        except clips.ErrorClip as x:
+            raise Espera("recursos", f"Clips con IA: {x}. Lo ya creado se conserva.") from None
+        usd = clips.gastado(aut["autorizacion"])
+        db.evento(self.pid, f"{n} clips creados con IA de Google; gasto aproximado: {usd:.2f} $ de {aut['usd']:.2f} $")
+        for e, x in fallos:
+            db.evento(self.pid, f"{e}: sin clip de vídeo: {x}", "aviso")
+        return usd
 
     def rellenar(self, p, faltan, formatos):
         """Consigue las imágenes que faltan (fotos libres o IA). Lo que no salga queda como recurso pendiente."""
@@ -330,7 +348,8 @@ def informe_md(proy, r):
     l = [f"# Informe de producción: {proy['titulo']}", "",
          f"- Resultado: {'APROBADO' if r['ok'] else 'NO APROBADO'}{' (BORRADOR con imágenes de relleno)' if r['borrador'] else ''}",
          f"- Duración: {r['duracion']} s (pedida: {r['pedida']} s)", f"- Calidad: {r['calidad']} a {r['fps']} fps",
-         f"- Voz: {r['voz']}", f"- Música: {r['musica']}", "", "## Archivos", ""]
+         f"- Voz: {r['voz']}", f"- Música: {r['musica']}",
+         *([f"- Clips con IA de Google: unos {r['clips_usd']:.2f} dólares"] if r.get("clips_usd") else []), "", "## Archivos", ""]
     l += [f"- {f}: {v['archivo']} ({v['mb']} MB)" for f, v in r["videos"].items()]
     for f, q in r["qc"].items():
         l += ["", f"## Control de calidad {f}", "", "| Prueba | Resultado | Medida |", "|---|---|---|"]

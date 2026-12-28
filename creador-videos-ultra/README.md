@@ -62,6 +62,23 @@ elegirlo con `world3d`. Cada clip dura lo mismo que su frase.
 Las dibuja Chrome con el chip gráfico del teléfono, así que deja la pantalla abierta hasta que termine. Si va lento o falta
 memoria, usa 720p.
 
+## Clips de vídeo con IA de Google (de pago, opcional)
+
+Usa Gemini Omni Flash 1.2, el sucesor de Veo en la API de Google. Cuesta unos 0,07 dólares por segundo en 720p y 0,105 en 1080p.
+
+1. Entra en <https://aistudio.google.com/apikey>, crea una clave y pulsa **Set up billing** en su proyecto. Google puede pedir una
+   recarga mínima de 5 dólares.
+2. En **Spend**, pon también un **Monthly spend cap**: es el límite que aplica Google.
+3. En Termux: `bash conectar_google.sh`. Pega la clave, elige tu tope mensual y vuelve a abrir el programa con `bash iniciar.sh`.
+
+Al producir eliges las 4 escenas clave, todas o ninguna, y ves el precio antes de autorizarlo. Un clip a medias o sin respuesta
+cuenta como gastado y no se repite solo. El tope del programa es un cálculo con la tarifa publicada: el cobro real está en tu
+cuenta de Google.
+
+**Gratis con Google Flow:** pulsa **Prompt de vídeo** en una escena, pégalo en <https://labs.google/fx/tools/flow> y sube el
+clip con **Subir** o **Cambiar**. La cuenta gratuita da 50 créditos al día, unos cinco clips de hasta 8 segundos. No se conecta
+solo: Google no ofrece esa conexión. En redes sociales, activa la etiqueta de contenido con IA.
+
 ## Voz ElevenLabs (de pago, opcional)
 
 `bash conectar_elevenlabs.sh` guarda tu clave en `.env`. Al crearla en ElevenLabs, dale permiso para texto a voz y para leer
@@ -76,11 +93,12 @@ máximo. Las frases ya creadas no se vuelven a pagar.
 | Fotos de Wikimedia Commons (opcional) | Gratis, con licencia libre | Sí, unas pocas palabras de búsqueda por escena |
 | Imágenes con IA de Cloudflare (opcional) | Gratis hasta la cuota diaria, con cuenta propia | Sí, la descripción visual de cada escena |
 | Escenas 3D programadas (Three.js) | Gratis, las dibuja el propio teléfono | No |
+| Clips con IA de Google (opcional) | **De pago**: por segundo de vídeo, con permiso y tope mensual | Sí, la descripción visual de las escenas elegidas |
 | Voz ElevenLabs (opcional) | **De pago**: gasta créditos de tu cuenta | Sí, la narración |
 | Voz Edge (opcional, desactivada) | Gratis, servicio no oficial | Sí, el texto del guion va a Microsoft |
 | ChatGPT | Tu propia cuenta | Lo que tú pegues |
 
-El programa no compra, no publica y no usa APIs de pago. Una suscripción a ChatGPT o Claude Pro no incluye crédito de API.
+El programa no compra, no publica y solo usa APIs de pago si conectas tu clave y lo autorizas. Una suscripción a ChatGPT o Claude Pro no incluye crédito de API.
 
 Para activar la voz Edge: `entorno/bin/python -m pip install edge-tts` y marca la casilla en Ajustes.
 

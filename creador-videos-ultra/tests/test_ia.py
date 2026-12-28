@@ -111,11 +111,11 @@ def test_conectar_guarda_solo_si_funciona(nube, monkeypatch, tmp_path):
     (tmp_path / ".env").write_text("ULTRA_PUERTO=9000\nULTRA_CF_TOKEN=vieja\n")
     monkeypatch.setattr("builtins.input", lambda _: "B" * 32)
     monkeypatch.setattr(conectar.getpass, "getpass", lambda _: "x" * 40)
-    with pytest.raises(SystemExit):
-        conectar.main()
+    with pytest.raises(ia.ErrorIA):
+        conectar.cloudflare()
     assert "vieja" in (tmp_path / ".env").read_text()
     monkeypatch.setattr(conectar.getpass, "getpass", lambda _: nube["clave"])
-    conectar.main()
+    conectar.cloudflare()
     assert (tmp_path / ".env").read_text() == f"ULTRA_PUERTO=9000\nULTRA_CF_CUENTA={'b' * 32}\nULTRA_CF_TOKEN={nube['clave']}\n"
     assert (tmp_path / ".env").stat().st_mode & 0o777 == 0o600
 

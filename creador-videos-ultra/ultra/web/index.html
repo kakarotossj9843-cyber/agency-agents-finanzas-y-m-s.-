@@ -47,6 +47,8 @@ nav button[aria-current=page]{color:var(--a)}nav svg{width:22px;height:22px;fill
 #msg.mal{background:#ffd9d6;color:#4d0f0b}
 details{margin-top:12px}summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--s)}summary::before{content:"›";margin-right:8px;font-size:20px}details[open]>summary::before{transform:rotate(90deg)}
 ol.pas{padding-left:22px;color:var(--s)}ol.pas li{margin:6px 0}
+dialog{margin:auto;width:min(92vw,460px);background:var(--p);color:var(--t);border:1px solid var(--l);border-radius:var(--r);padding:18px}dialog::backdrop{background:#000b}
+#t3c canvas{display:block;margin:12px auto;max-width:100%;max-height:52vh;border-radius:10px;background:#000}
 </style>
 </head>
 <body>
@@ -54,6 +56,8 @@ ol.pas{padding-left:22px;color:var(--s)}ol.pas li{margin:6px 0}
 <div id="msg" role="status" hidden></div>
 <nav id="nav" aria-label="Secciones"></nav>
 <input type="file" id="fich" hidden>
+<dialog id="tres" aria-label="Dibujando en 3D"><b id="t3"></b><div id="t3c"></div><div class="barra"><i id="t3b" style="width:0"></i></div><p class="s" style="margin:10px 0">No cierres ni cambies de pantalla: el navegador se pararía.</p><button class="par ancho" id="t3x">Detener</button></dialog>
+<dialog id="mun" aria-label="Animar en 3D"><form method="dialog"><label for="msel">Mundo 3D para esta escena</label><select id="msel"></select><div class="fila" style="margin-top:14px"><button value="no">Cancelar</button><button class="pri" value="si">Animar</button></div></form></dialog>
 <script>
 "use strict";
 const $=s=>document.querySelector(s),V=$("#v");
@@ -96,6 +100,7 @@ async proyectos(x){
 async proyecto(id){
   const [p,a,b,sis]=await Promise.all([api("GET","proyectos/"+id),api("GET","ajustes"),api("GET","biblioteca"),api("GET","estado")]);
   const robot=sis.voz_motivo&&["auto","espeak"].includes(a.voz_proveedor);
+  const gasto=a.voz_proveedor=="elevenlabs"?p.escenas.reduce((s,e)=>s+e.narration.length,0):0;
   const inf=p.informe,falta=new Set((inf?.faltan||[]).map(f=>f.escena)),viva=p.producciones.find(x=>x.en_cola);
   const paso=`<div class="caja"><b>${p.tiene_pack?"Cambiar el paquete creativo":"Consigue el paquete creativo"}</b>
    <ol class="pas"><li>Copia el encargo y pégalo en ChatGPT.</li><li>Copia su respuesta y pégala aquí, o importa el ZIP.</li><li>Sube las imágenes que haya creado.</li></ol>
@@ -108,19 +113,19 @@ async proyecto(id){
   ${p.tiene_pack?"":paso}
   ${inf?.errores.length?`<div class="caja"><b class="et mal">Hay que corregir el paquete</b>${inf.errores.map(e=>`<p>${h(e)}</p>`).join("")}</div>`:""}
   ${viva?filaProd({...viva,titulo:"Producción en marcha"}):p.tiene_pack&&!inf.errores.length?`<div class="caja">
-   ${falta.size?`<p>Faltan imágenes en ${falta.size} de ${inf.escenas} escenas.</p><label for="img">Imágenes que faltan</label><select id="img">${sis.ia?`<option value="ia">Crearlas con IA gratis (Cloudflare)</option>`:""}<option value="fotos">Buscar fotos reales gratis (Wikimedia)</option><option value="">Las subo yo</option></select><p class="s" style="margin-top:6px">${sis.ia?"Para crearlas, se envía a Cloudflare la descripción de cada escena.":"Para crear imágenes con IA, conecta Cloudflare: ejecuta «bash conectar_cloudflare.sh» en Termux."} Al buscar fotos, se envían a Wikimedia unas pocas palabras. Después puedes cambiar las que no encajen.</p>`:""}
+   ${falta.size?`<p>Faltan imágenes en ${falta.size} de ${inf.escenas} escenas.</p><label for="img">Imágenes que faltan</label><select id="img">${sis.ia?`<option value="ia">Crearlas con IA gratis (Cloudflare)</option>`:""}<option value="3d">Animarlas en 3D en este teléfono (gratis)</option><option value="fotos">Buscar fotos reales gratis (Wikimedia)</option><option value="">Las subo yo</option></select><p class="s" style="margin-top:6px">En 3D hay ${Object.keys(MUNDOS).length} mundos programados y se elige el que mejor encaja; deja esta pantalla abierta mientras se dibujan. ${sis.ia?"Para crearlas, se envía a Cloudflare la descripción de cada escena.":"Para crear imágenes con IA, conecta Cloudflare: ejecuta «bash conectar_cloudflare.sh» en Termux."} Al buscar fotos, se envían a Wikimedia unas pocas palabras. Después puedes cambiar las que no encajen.</p>`:""}
    <div class="fila"><div><label for="cal">Calidad</label><select id="cal">${[["1080p","1080p (final)"],["720p","720p (más rápido)"],["borrador","540p (borrador)"]].map(([k,t])=>`<option value="${k}" ${k==a.calidad?"selected":""}>${t}</option>`).join("")}</select></div>
    <div><label for="mus">Música</label><select id="mus"><option value="">La del paquete</option><option value="ninguna">Sin música</option>${b.filter(x=>x.tipo=="audio").map(x=>`<option value="${h(x.nombre)}">${h(x.nombre)}</option>`).join("")}</select></div></div>
    <label class="chk"><input type="checkbox" id="f9" ${a.formatos.includes("9:16")?"checked":""}>Vertical 9:16</label>
    <label class="chk"><input type="checkbox" id="f16" ${a.formatos.includes("16:9")?"checked":""}>Horizontal 16:9</label>
    ${falta.size?`<label class="chk"><input type="checkbox" id="bor">Borrador: usar fondos de relleno</label>`:""}
-   ${robot?`<p class="et va" style="margin-top:10px">La voz sonará robótica: la voz natural no está lista. Cierra el programa y ejecuta «bash instalar.sh» en Termux.</p>`:""}<button class="pri ancho" style="margin-top:10px" data-a="producir" data-id="${id}">Iniciar producción</button></div>`:""}
+   ${robot?`<p class="et va" style="margin-top:10px">La voz sonará robótica: la voz natural no está lista. Cierra el programa y ejecuta «bash instalar.sh» en Termux.</p>`:""}${gasto?`<p class="et va" style="margin-top:10px">Voz ElevenLabs: puede gastar hasta ${gasto} créditos de tu cuenta. Lo ya locutado no se vuelve a cobrar.</p>`:""}<button class="pri ancho" style="margin-top:10px" data-a="producir" data-id="${id}" data-g="${gasto}">Iniciar producción</button></div>`:""}
   ${p.producciones.filter(x=>!x.en_cola).length?`<h2>Producciones</h2>${p.producciones.filter(x=>!x.en_cola).map(x=>filaProd({...x,titulo:hace(x.creado)})).join("")}`:""}
   ${p.escenas.length?`<h2>${p.escenas.length} ${p.escenas.length==1?"escena":"escenas"}</h2><button class="ancho" data-a="varias" data-id="${id}">Subir varias imágenes a la vez</button><p class="s" style="margin-top:6px">Se colocan por nombre (s01, s02…) o, si no coincide, en las escenas vacías por orden.</p>
   ${p.escenas.map(e=>{const f=e.archivos.asset||e.archivos.asset_vertical||e.archivos.asset_horizontal,ru=f&&`/api/proyectos/${id}/assets/${f.split("/").map(u).join("/")}`;
    return`<div class="esc">${f?/\.(png|jpe?g|webp)$/i.test(f)?`<img class="m" loading="lazy" alt="Imagen de la escena ${h(e.id)}" src="${ru}">`:`<div class="m" style="color:var(--s)">Clip</div>`:`<div class="m">Falta la imagen</div>`}
    <div><span class="s">${h(e.id)} · ${e.duration} s${e.on_screen_text?" · "+h(e.on_screen_text):""}</span><p>${h(e.narration)||"Sin narración"}</p>
-   <button data-a="una" data-id="${id}" data-e="${h(e.id)}">${f?"Cambiar":"Subir"}</button> <button data-a="foto" data-id="${id}" data-e="${h(e.id)}">${f?"Otra foto":"Buscar foto"}</button> ${sis.ia?`<button data-a="foto" data-f="ia" data-id="${id}" data-e="${h(e.id)}">Crear con IA</button> `:""}${e.visual_prompt?`<button data-a="prompt" data-t="${h(e.visual_prompt)}">Copiar prompt</button>`:""}</div></div>`}).join("")}`:""}
+   <button data-a="una" data-id="${id}" data-e="${h(e.id)}">${f?"Cambiar":"Subir"}</button> <button data-a="foto" data-id="${id}" data-e="${h(e.id)}">${f?"Otra foto":"Buscar foto"}</button> ${sis.ia?`<button data-a="foto" data-f="ia" data-id="${id}" data-e="${h(e.id)}">Crear con IA</button> `:""}<button data-a="tres" data-id="${id}" data-e="${h(e.id)}" data-m="${e.mundo}">Animar en 3D</button> ${e.visual_prompt?`<button data-a="prompt" data-t="${h(e.visual_prompt)}">Copiar prompt</button>`:""}</div></div>`}).join("")}`:""}
   ${inf?.avisos.length?`<details><summary>${inf.avisos.length} avisos del paquete</summary><div class="s">${inf.avisos.map(x=>`<div>${h(x)}</div>`).join("")}</div></details>`:""}
   ${p.tiene_pack?`<details><summary>Cambiar el paquete creativo</summary>${paso}</details>`:""}
   <h2>Proyecto</h2><div class="fila"><button data-a="duplicar" data-id="${id}">Duplicar</button>${p.tiene_pack?`<a class="b" href="/api/proyectos/${id}/exportar" download>Exportar ZIP</a>`:""}${p.archivado?"":`<button data-a="archivar" data-id="${id}">Archivar</button>`}</div>`]},
@@ -162,14 +167,45 @@ async ajustes(){
   <label for="a5">Velocidad de la voz</label>${sel("a5",[[.85,"Lenta"],[1,"Normal"],[1.1,"Ágil"],[1.2,"Rápida"]],a.voz_velocidad)}
   <label class="chk"><input type="checkbox" id="a6" ${a.permitir_voz_online?"checked":""}>Permitir voces en línea (envía el texto del guion a Microsoft)</label>
   <button class="pri ancho" data-a="guardar">Guardar ajustes</button>
-  <h2>Estado del sistema</h2><table>${[["FFmpeg",e.ffmpeg||"no instalado"],["Funciones de FFmpeg",e.faltan.length?"faltan: "+e.faltan.join(", "):"completas"],["Memoria libre",`${e.ram_libre_mb??"?"} de ${e.ram_mb??"?"} MB`],["Espacio libre",`${e.disco_libre_gb} de ${e.disco_total_gb} GB`],["Procesador",e.nucleos+" núcleos"],["Voz natural sin conexión",V.piper.disponible?"lista":"no lista ("+e.voz_motivo+")"],["Imágenes con IA",e.ia?"Cloudflare conectado":"sin conectar"],["Conexión con ChatGPT","manual (copiar y pegar)"],["Datos",e.datos],["Versión",e.version]].map(([k,v])=>`<tr><td>${k}</td><td class="s">${h(v)}</td></tr>`).join("")}</table>`]}};
+  <h2>Estado del sistema</h2><table>${[["FFmpeg",e.ffmpeg||"no instalado"],["Funciones de FFmpeg",e.faltan.length?"faltan: "+e.faltan.join(", "):"completas"],["Memoria libre",`${e.ram_libre_mb??"?"} de ${e.ram_mb??"?"} MB`],["Espacio libre",`${e.disco_libre_gb} de ${e.disco_total_gb} GB`],["Procesador",e.nucleos+" núcleos"],["Voz natural sin conexión",V.piper.disponible?"lista":"no lista ("+e.voz_motivo+")"],["Imágenes con IA",e.ia?"Cloudflare conectado":"sin conectar"],["Voz ElevenLabs",V.elevenlabs.disponible?"conectada (gasta créditos)":"sin conectar"],["Conexión con ChatGPT","manual (copiar y pegar)"],["Datos",e.datos],["Versión",e.version]].map(([k,v])=>`<tr><td>${k}</td><td class="s">${h(v)}</td></tr>`).join("")}</table>`]}};
 
 function filaProd(p){return`<button class="item" data-ir="produccion/${p.id}"><div><b>${h(p.titulo)}</b><span class="s">${h(p.en_cola?p.detalle:hace(p.terminado||p.actualizado))}</span></div><span class="et ${cls(p.estado,p.espera)}">${nomEst(p)}${p.en_cola?" "+Math.round(p.progreso*100)+" %":""}</span></button>`}
 async function copiar(t,caja){try{await navigator.clipboard.writeText(t);msg("Copiado")}catch(e){if(caja){caja.hidden=false;caja.value=t;caja.select();msg("Mantén pulsado el texto y cópialo")}else msg("El navegador no permite copiar",1)}}
 const subir=(id,f,e,c)=>api("POST",`proyectos/${id}/assets?nombre=${u(f.name)}&escena=${u(e||"")}&campo=${c||"asset"}`,undefined,f);
 const MEDIOS="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm,.mkv";
 
+const MUNDOS={oceano:"Mar con barco",fondo_marino:"Fondo del mar",globo:"Globo terráqueo",montanas:"Montañas",ciudad:"Ciudad",espacio:"Espacio",particulas:"Partículas abstractas"};
+const pagar=b=>!+b.dataset.g||confirm(`La voz ElevenLabs puede gastar hasta ${b.dataset.g} créditos de tu cuenta. ¿Continuar?`);
+/* Dibuja los clips 3D aquí mismo y los envía al programa. Lo terminado se conserva si se detiene. */
+async function dibujar(id,op){
+  const D=$("#tres"),X=t=>$("#t3").textContent=t;let fin=0,luz,l;
+  $("#t3x").onclick=()=>{fin=1;X("Deteniendo…")};D.oncancel=e=>{e.preventDefault();fin=1};
+  $("#t3c").innerHTML='<canvas aria-label="Vista previa"></canvas>';D.showModal();
+  try{
+    X("Preparando la voz para que cada escena dure lo justo…");const p=await api("POST",`proyectos/${id}/3d/plan`,op);
+    if(!p.clips.length)return;
+    luz=await navigator.wakeLock?.request("screen").catch(()=>{});
+    const{lienzo}=await import("/3d/mundos.js"),c=$("#t3c canvas");
+    try{l=lienzo(c)}catch(e){throw Error("Este navegador no puede dibujar en 3D. Ábrelo en Chrome.")}
+    const total=p.clips.reduce((s,k)=>s+k.n,0),t0=Date.now();let hechos=0;
+    for(const[i,k]of p.clips.entries()){
+      await l.montar({...k,dur:k.n/p.fps});let lote=[],desde=0,envio=Promise.resolve();
+      for(let f=0;f<k.n;f++){
+        if(fin)throw Error("Detenido. Las escenas terminadas se conservan.");
+        l.pintar(f/p.fps);lote.push(await new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(Error("El teléfono se quedó sin memoria; prueba con 720p")),"image/jpeg",.93)));hechos++;
+        if(lote.length==10||f==k.n-1){await envio;const b=new Blob(lote),n=lote.length,d=desde;desde+=n;lote=[];
+          envio=api("POST",`proyectos/${id}/3d/cuadros?escena=${u(k.escena)}&lado=${k.lado}&desde=${d}&n=${n}`,undefined,b);envio.catch(()=>{});
+          const q=(Date.now()-t0)/hechos*(total-hechos)/1e3;X(`Dibujando ${i+1} de ${p.clips.length} · ${Math.round(100*hechos/total)} % · faltan ${q>90?Math.round(q/60)+" min":Math.round(q)+" s"}`);$("#t3b").style.width=100*hechos/total+"%"}}
+      await envio;await api("POST",`proyectos/${id}/3d/cerrar`,{escena:k.escena,lado:k.lado,total:k.n,fps:p.fps})}
+  }finally{try{l?.cerrar()}catch{}luz?.release?.();$("#t3c").innerHTML="";$("#t3b").style.width=0;D.close()}}
+
 const ACC={
+async tres(b){
+  const D=$("#mun");$("#mun select").innerHTML=Object.entries(MUNDOS).map(([k,t])=>`<option value="${k}" ${k==b.dataset.m?"selected":""}>${t}</option>`).join("");
+  D.returnValue="";D.showModal();await new Promise(r=>D.onclose=r);if(D.returnValue!="si")return;
+  const f=[];if($("#f9")?.checked??1)f.push("9:16");if($("#f16")?.checked??1)f.push("16:9");if(!f.length)throw Error("Elige al menos un formato");
+  const g=$('[data-a="producir"]');if(g&&!pagar(g))return;
+  const y=scrollY;await dibujar(b.dataset.id,{escena:b.dataset.e,tipo:$("#mun select").value,formatos:f,...($("#cal")?{calidad:$("#cal").value}:{})});msg("Escena animada");await pintar();scrollTo(0,y)},
 async crear(){const p=await api("POST","proyectos",{tema:$("#tema").value,duracion:+$("#dur").value});ir("proyecto/"+p.id)},
 async ejemplo(){const p=await api("POST","ejemplo");ir("proyecto/"+p.id)},
 async importar(){const[f]=await elegir(".zip,application/zip");if(!f)return;msg("Importando…");const p=await api("POST","importar",undefined,f);ir("proyecto/"+p.id)},
@@ -190,8 +226,10 @@ async varias(b){
   msg(`${plan.length} ${plan.length==1?"archivo colocado":"archivos colocados"}${sin?`; ${sin} sin escena libre`:""}`);pintar()},
 async foto(b){const i=b.dataset.f=="ia";msg(i?"Creando la imagen…":"Buscando una foto…");const f=await api("POST",`proyectos/${b.dataset.id}/escenas/${u(b.dataset.e)}/foto?fuente=${i?"ia":"fotos"}`);msg(i?"Imagen creada":"Foto de "+f.autor);const y=scrollY;await pintar();scrollTo(0,y)},
 async prompt(b){await copiar(b.dataset.t)},
-async producir(b){const f=[];if($("#f9").checked)f.push("9:16");if($("#f16").checked)f.push("16:9");
-  const x=await api("POST",`proyectos/${b.dataset.id}/producir`,{calidad:$("#cal").value,formatos:f,musica:$("#mus").value||null,imagenes:$("#img")?.value||null,borrador:!!$("#bor")?.checked});ir("produccion/"+x.id)},
+async producir(b){if(!pagar(b))return;const f=[];if($("#f9").checked)f.push("9:16");if($("#f16").checked)f.push("16:9");
+  let img=$("#img")?.value||null;const cal=$("#cal").value,mus=$("#mus").value||null,bor=!!$("#bor")?.checked;
+  if(img=="3d"){if(!f.length)throw Error("Elige al menos un formato");await dibujar(b.dataset.id,{calidad:cal,formatos:f});img=null}
+  const x=await api("POST",`proyectos/${b.dataset.id}/producir`,{calidad:cal,formatos:f,musica:mus,imagenes:img,borrador:bor});ir("produccion/"+x.id)},
 async reanudar(b){const a=await api("GET","producciones/"+location.hash.split("/")[1]);const x=await api("POST",`proyectos/${b.dataset.id}/producir`,a.opciones);ir("produccion/"+x.id);pintar()},
 async detener(b){await api("POST",`producciones/${b.dataset.id}/detener`);msg("Detenida. Lo ya hecho se conserva.");pintar()},
 async duplicar(b){const p=await api("POST",`proyectos/${b.dataset.id}/duplicar`);msg("Copia creada");ir("proyecto/"+p.id)},

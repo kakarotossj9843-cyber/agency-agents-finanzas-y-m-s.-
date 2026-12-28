@@ -6,7 +6,7 @@ import time
 import traceback
 import uuid
 
-from . import calidad, config, db, ff, ia, imagenes, pack, proyectos, render, sonido, subs, voz
+from . import calidad, config, db, eleven, ff, ia, imagenes, pack, proyectos, render, sonido, subs, voz
 
 INTENTOS = 3  # por etapa, para fallos técnicos
 
@@ -101,7 +101,7 @@ class Orquestador:
                 db.actualizar(pid, estado="FAILED", en_cola=0, error=texto[-1500:], detalle="Ha fallado",
                               terminado=time.time())
                 db.evento(pid, texto, "error")
-                if not isinstance(e, (Definitivo, pack.ErrorPack, voz.ErrorVoz, ff.ErrorFF)):
+                if not isinstance(e, (Definitivo, pack.ErrorPack, voz.ErrorVoz, eleven.ErrorEleven, ff.ErrorFF)):
                     db.evento(pid, traceback.format_exc()[-1900:], "error")
             finally:
                 with self._aviso:

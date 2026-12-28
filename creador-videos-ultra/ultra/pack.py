@@ -32,7 +32,7 @@ ALIAS = {
     "narration": ["narracion", "narración", "voiceover"], "on_screen_text": ["texto_en_pantalla", "screen_text"],
     "asset": ["image", "imagen", "clip", "file"], "visual_prompt": ["prompt", "prompt_visual", "image_prompt"],
     "camera": ["camera_movement", "movimiento_camara", "camara"], "transition": ["transicion", "transición"],
-    "sfx": ["efectos", "sound_effects"], "ambience": ["ambiente"], "search_query": ["busqueda", "búsqueda"], "editing": ["edicion", "edición"],
+    "sfx": ["efectos", "sound_effects"], "ambience": ["ambiente"], "search_query": ["busqueda", "búsqueda"], "world3d": ["mundo3d", "escena3d"], "editing": ["edicion", "edición"],
 }
 
 
@@ -366,19 +366,24 @@ def asignar_asset(base, escena_id, campo, archivo):
     asignar_varios(base, escena_id, {campo: archivo})
 
 
-def asignar_varios(base, escena_id, nombres):
+def fijar(base, escena_id, campos):
+    """Cambia campos de una escena en storyboard.json sin tocar los demás."""
     ruta = Path(base) / "storyboard.json"
     story = leer_json(ruta)
     escenas = story if isinstance(story, list) else story.get("scenes") or story.get("escenas")
     for i, e in enumerate(escenas):
         if _escena(e, i)["id"] == escena_id:
-            if "asset" in nombres:
+            if "asset" in campos:
                 e.pop("asset_vertical", None)
                 e.pop("asset_horizontal", None)
-            e.update({campo: f"assets/{archivo}" for campo, archivo in nombres.items()})
+            e.update(campos)
             escribir_json(ruta, story)
             return
     raise ErrorPack(f"No existe la escena {escena_id}")
+
+
+def asignar_varios(base, escena_id, nombres):
+    fijar(base, escena_id, {campo: f"assets/{archivo}" for campo, archivo in nombres.items()})
 
 
 def exportar_zip(base, salida):
@@ -429,6 +434,10 @@ Reglas:
 la más concreta a la más general. Máximo 3 palabras cada una: lugares y objetos, nunca estilo ni emociones.
 - "visual_prompt": en inglés, entre 30 y 60 palabras: sujeto, lugar, acción, luz y encuadre. Repite en todas las escenas \
 los mismos rasgos de personajes y lugares.
+- "world3d" (opcional): si la escena encaja con uno de estos mundos 3D animados, añádelo y no generes su imagen. Ejemplo: \
+{{"type": "oceano", "hora": "noche"}}. Tipos: oceano (barco), fondo_marino (cable, ancla), globo (lugares: [[lat, lon]], \
+rutas: [[[lat, lon], [lat, lon]]]), montanas (nieve), ciudad (inundada, lluvia), espacio (anillos, color), particulas (color). \
+Los extras son true o false; todos admiten hora (dia, atardecer, noche) y tormenta.
 - "on_screen_text": máximo 6 palabras, o vacío.
 - camera: {", ".join(CAMARAS)}
 - transition (entrada a la escena): {", ".join(TRANSICIONES)}

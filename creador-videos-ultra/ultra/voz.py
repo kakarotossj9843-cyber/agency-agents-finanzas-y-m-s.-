@@ -11,7 +11,7 @@ import unicodedata
 import wave
 from pathlib import Path
 
-from . import config, ff, pack
+from . import config, eleven, ff, pack
 
 HZ = 48000
 PAUSA_FRASE = 0.28
@@ -65,6 +65,8 @@ def proveedores(ajustes):
         "edge": {"nombre": "Edge (natural, envía el texto a Microsoft)", "coste": "gratis, servicio no oficial",
                  "disponible": bool(_hay("edge_tts") and ajustes["permitir_voz_online"]),
                  "voces": ["es-PE-AlexNeural", "es-PE-CamilaNeural", "es-MX-JorgeNeural", "es-ES-ElviraNeural"]},
+        "elevenlabs": {"nombre": "ElevenLabs (la más natural, GASTA créditos)", "coste": "créditos de tu cuenta",
+                       "disponible": eleven.conectada(), "voces": sorted(eleven.voces())},
         "ninguna": {"nombre": "Sin voz (solo subtítulos y música)", "coste": "gratis", "disponible": True,
                     "voces": []},
     }
@@ -138,7 +140,7 @@ def _piper(texto, nombre, velocidad, salida, ej):
         w.writeframes((onda * (30000 / pico)).astype("<i2").tobytes())
 
 
-def _sintetizar(prov, nombre, texto, velocidad, salida, ej):
+def _sintetizar(prov, nombre, texto, velocidad, salida, ej, carpeta):
     if prov == "piper":
         _piper(texto, nombre, velocidad, salida, ej)
     elif prov == "espeak":
@@ -147,6 +149,8 @@ def _sintetizar(prov, nombre, texto, velocidad, salida, ej):
     elif prov == "edge":
         import edge_tts
         edge_tts.Communicate(texto, nombre, rate=f"{round((velocidad - 1) * 100):+d}%").save_sync(str(salida))
+    elif prov == "elevenlabs":
+        eleven.sintetizar(texto, nombre, velocidad, salida, carpeta)
 
 
 def nivel(ruta, ej):
@@ -209,7 +213,7 @@ def locutar(base, escena, ajustes, carpeta, ej):
                     if prov == "archivo":
                         crudo = propio
                     else:
-                        _sintetizar(prov, nombre, f, vel, crudo, ej)
+                        _sintetizar(prov, nombre, f, vel, crudo, ej, carpeta)
                     ej.ffmpeg(["-i", crudo, "-vn", "-af", SIN_SILENCIO, "-ar", HZ, "-ac", 1, "-c:a", "pcm_s16le",
                                limpio], [limpio])
                     with wave.open(str(limpio)) as r:

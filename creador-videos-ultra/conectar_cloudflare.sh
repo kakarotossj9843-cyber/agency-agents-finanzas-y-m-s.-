@@ -3,4 +3,4 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 [ -x entorno/bin/python ] || { echo "Primero ejecuta: bash instalar.sh"; exit 1; }
-entorno/bin/python -m ultra.conectar
+entorno/bin/python -m ultra.conectar cloudflare

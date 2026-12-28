@@ -12,6 +12,8 @@ Panel web ──► API FastAPI ──► Orquestador (cola en SQLite, 1 tarea) 
 | `pack.py` | Leer, validar e importar packs; texto del encargo para ChatGPT |
 | `proyectos.py` | Crear, duplicar, archivar, recuperar, subir recursos |
 | `imagenes.py` | Fotos libres de Wikimedia Commons, sin repetir, con créditos |
+| `tresd.py`, `web/3d/mundos.js` | Escenas 3D: el navegador dibuja con WebGL y el servidor monta el clip exacto |
+| `eleven.py` | Voz ElevenLabs opcional, con caché de frases pagadas |
 | `ia.py`, `conectar.py` | Imágenes con FLUX.2 en Cloudflare, cuota gratuita y alta de la clave |
 | `voz.py` | Proveedores de voz, una síntesis por frase, nivelado |
 | `subs.py` | SRT y ASS (rótulos y palabra resaltada) |

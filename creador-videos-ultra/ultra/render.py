@@ -6,6 +6,7 @@ proceso se corta, se reanuda por la pieza que faltaba.
 """
 import hashlib
 import json
+import re
 import shutil
 
 from . import config, ff, pack, subs
@@ -157,6 +158,10 @@ class Render:
                             f"x1={self.W}:y1={self.H}:nb_colors=2:d=1", "-frames:v", 1, s], [s])
         return s
 
+    @staticmethod
+    def _es_3d(ruta):
+        return bool(re.search(r"_3d\d+_", ruta.name))
+
     def _fondo(self, i, e, v, entrada, n):
         """Grafo que deja en [v] el plano ya encuadrado y con movimiento, a W x H."""
         W, H, S, fps = self.W, self.H, self.SS, self.fps
@@ -167,6 +172,8 @@ class Render:
         fuerza = min(2.5, max(0.2, pack._numero(ed.get("intensity"), 1.0)))
         modo = _encuadre(v["w"], v["h"], W, H, ed)
         es_clip = entrada.suffix.lower() in config.CLIPS
+        if self._es_3d(entrada):  # su cámara ya se mueve y su luz ya está ajustada
+            e, color = {**e, "camara": "static"}, ("," + LOOK[look]) if ed.get("look") in LOOK and LOOK[look] else ""
         cam = e["camara"] if e["camara"] in pack.CAMARAS else ("static" if es_clip and not e["camara"] else "zoom_in")
         BW, BH = _par(W * S), _par(H * S)
         quieta = f",loop=loop=-1:size=1:start=0,setpts=N/{fps}/TB"
@@ -218,7 +225,7 @@ class Render:
         frente = pack.ruta_asset(self.base, cruda.get("foreground"))
         txt = subs.ass(e["frases"], e["rotulo"], e["voz_rel"], (e["n"] - e["d_out"]) / fps, e["d_in"] / fps,
                        self.formato, self.op)
-        h = _huella("v3", W, H, fps, self.cal, self.look, e["n"], e["d_in"], e["d_out"], e["camara"], e["editing"],
+        h = _huella("v4", W, H, fps, self.cal, self.look, e["n"], e["d_in"], e["d_out"], e["camara"], e["editing"],
                     _sello(ruta), _sello(frente) if frente else 0, txt)
         pref = self.dir / f"{self.etq}{i:03d}_{h}"
         pz = {"cuerpo": pref.with_name(pref.name + "_c.mp4")}
@@ -249,7 +256,7 @@ class Render:
                      f"[v][fr]overlay=0:0:format=yuv420[vf]")
             final = "[vf]"
         post = [f"trim=end_frame={n}", f"setpts=N/{fps}/TB"]
-        if self.look in VINETA:
+        if self.look in VINETA and not self._es_3d(ruta):
             post.append("vignette=angle=PI/5.5")
         post += [f"ass={asn}:fontsdir=fuentes", "format=yuv420p", "setsar=1"]
         marcas = [("in", 0, e["d_in"]), ("cuerpo", e["d_in"], n - e["d_out"]), ("out", n - e["d_out"], n)]

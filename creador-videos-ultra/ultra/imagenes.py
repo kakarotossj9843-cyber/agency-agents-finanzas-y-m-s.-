@@ -13,7 +13,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from . import config, ff, pack
+from . import config, ff, pack, tresd
 
 API = "https://commons.wikimedia.org/w/api.php"
 MINIATURA = "https://commons.wikimedia.org/w/thumb.php"
@@ -186,13 +186,15 @@ def conseguir(base, escena, proyecto, ej):
 def texto_creditos(base, escenas):
     """Créditos de las fotos que siguen en uso, listos para la descripción del vídeo."""
     fichas = creditos(base).get("escenas", {})
-    l, ia = [], False
+    l, ia, tierra = [], False, False
     for e in escenas:
         f = fichas.get(e["id"])
         usados = {e.get("asset"), e.get("asset_vertical"), e.get("asset_horizontal")}
+        tierra = tierra or tresd.mundo(e)[0] == "globo" and any("_3d" in str(x) for x in usados)
         if f and f.get("ia"):
             ia = ia or bool(usados & set(f["archivos"]))
         elif f and f["archivo"] in usados:
             l.append(f"- {f['titulo']}, de {f['autor']} ({f['licencia']}). {f['pagina']}")
     t = "Fotografías de Wikimedia Commons, recortadas y con ajustes de color:\n" + "\n".join(l) + "\n" if l else ""
+    t += "Mapa de la Tierra: NASA.\n" if tierra else ""
     return t + ("Contiene imágenes creadas con inteligencia artificial (FLUX.2).\n" if ia else "")

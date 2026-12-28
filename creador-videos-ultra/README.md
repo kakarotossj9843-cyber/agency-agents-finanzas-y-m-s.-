@@ -53,6 +53,21 @@ La clave es secreta: no la compartas ni la pegues en un chat. Cloudflare regala 
 en los dos formatos gasta unas 3700, así que alcanza para dos o tres al día. Al agotarse, la producción queda en espera y se
 reanuda al día siguiente. En un documental, no presentes una imagen de IA como si fuera una foto real de los hechos.
 
+## Escenas 3D
+
+En «Imágenes que faltan» elige **Animarlas en 3D**, o pulsa **Animar en 3D** en una escena. Hay siete mundos: mar con barco,
+fondo del mar, globo terráqueo, montañas, ciudad, espacio y partículas. El programa propone uno según el texto y ChatGPT puede
+elegirlo con `world3d`. Cada clip dura lo mismo que su frase.
+
+Las dibuja Chrome con el chip gráfico del teléfono, así que deja la pantalla abierta hasta que termine. Si va lento o falta
+memoria, usa 720p.
+
+## Voz ElevenLabs (de pago, opcional)
+
+`bash conectar_elevenlabs.sh` guarda tu clave en `.env`. Al crearla en ElevenLabs, dale permiso para texto a voz y para leer
+voces, y ponle un límite de créditos. Nunca se usa sola: hay que elegirla en Ajustes, y antes de producir se avisa del gasto
+máximo. Las frases ya creadas no se vuelven a pagar.
+
 ## Costes y privacidad
 
 | Pieza | Coste | ¿Sale algo del teléfono? |
@@ -60,6 +75,8 @@ reanuda al día siguiente. En un documental, no presentes una imagen de IA como 
 | FFmpeg, voz Piper, voz eSpeak, música y efectos integrados | Gratis | No |
 | Fotos de Wikimedia Commons (opcional) | Gratis, con licencia libre | Sí, unas pocas palabras de búsqueda por escena |
 | Imágenes con IA de Cloudflare (opcional) | Gratis hasta la cuota diaria, con cuenta propia | Sí, la descripción visual de cada escena |
+| Escenas 3D programadas (Three.js) | Gratis, las dibuja el propio teléfono | No |
+| Voz ElevenLabs (opcional) | **De pago**: gasta créditos de tu cuenta | Sí, la narración |
 | Voz Edge (opcional, desactivada) | Gratis, servicio no oficial | Sí, el texto del guion va a Microsoft |
 | ChatGPT | Tu propia cuenta | Lo que tú pegues |
 

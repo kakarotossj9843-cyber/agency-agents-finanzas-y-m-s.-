@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
-from . import __version__, config, db, ff, ia, imagenes, pack, proyectos, voz
+from . import __version__, config, db, eleven, ff, ia, imagenes, pack, proyectos, tresd, voz
 from .orquestador import Orquestador
 
 LOCALES = {"127.0.0.1", "localhost", "::1", "[::1]"}
@@ -70,7 +70,7 @@ def _error(codigo):
 
 app.add_exception_handler(proyectos.NoExiste, _error(404))
 app.add_exception_handler(proyectos.Ocupado, _error(409))
-for _c in (ia.ErrorIA, imagenes.SinRed, pack.ErrorPack, voz.ErrorVoz, ff.ErrorFF, ValueError):
+for _c in (eleven.ErrorEleven, ia.ErrorIA, imagenes.SinRed, pack.ErrorPack, voz.ErrorVoz, ff.ErrorFF, ValueError):
     app.add_exception_handler(_c, _error(400))
 
 
@@ -107,6 +107,11 @@ def inicio():
                         headers={"Cache-Control": "no-store", "Content-Security-Policy":
                                  "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' "
                                  "'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'"})
+
+
+@app.get("/3d/{nombre}")
+def motor_3d(nombre: str):
+    return FileResponse(archivo_en(Path(__file__).parent / "web" / "3d", nombre), headers={"Cache-Control": "no-cache"})
 
 
 # --- sistema ---
@@ -163,7 +168,7 @@ def _limpiar_opciones(d, extra=()):
             r[k] = v
         elif k == "duracion" and isinstance(v, int) and 10 <= v <= 600:
             r[k] = v
-        elif k == "voz_proveedor" and v in ("auto", "piper", "espeak", "edge", "ninguna"):
+        elif k == "voz_proveedor" and v in ("auto", "piper", "espeak", "edge", "elevenlabs", "ninguna"):
             r[k] = v
         elif k == "voz_nombre" and isinstance(v, str) and len(v) < 80:
             r[k] = v
@@ -290,6 +295,34 @@ def otra_foto(pid: str, escena: str, fuente: str = "fotos"):
 @app.get("/api/proyectos/{pid}/assets/{nombre:path}")
 def ver_asset(pid: str, nombre: str):
     return FileResponse(archivo_en(proyectos.carpeta(pid) / "pack" / "assets", nombre))
+
+
+@app.post("/api/proyectos/{pid}/3d/plan")
+def plan_3d(pid: str, d: dict = Body(...)):
+    """Clips 3D por dibujar: los que faltan o, si se indica, los de una escena concreta."""
+    op = _limpiar_opciones({k: d[k] for k in ("calidad", "formatos") if k in d})
+    tipo = d.get("tipo") or None
+    if tipo and tipo not in tresd.MUNDOS:
+        raise ValueError("Ese mundo 3D no existe")
+    a = {**db.ajustes(), **op}
+    return tresd.plan(pid, a["calidad"], a["formatos"], ff.Ejecutor(), d.get("escena") or None, tipo)
+
+
+@app.post("/api/proyectos/{pid}/3d/cuadros")
+async def cuadros_3d(pid: str, req: Request, escena: str, lado: str, desde: int, n: int):
+    datos = bytearray()
+    async for t in req.stream():
+        datos += t
+        if len(datos) > 60_000_000:
+            raise ValueError("Demasiados datos en un solo envío")
+    await run_in_threadpool(tresd.anadir, pid, escena, lado, desde, n, bytes(datos))
+    return {"recibidos": desde + n}
+
+
+@app.post("/api/proyectos/{pid}/3d/cerrar")
+def cerrar_3d(pid: str, d: dict = Body(...)):
+    return {"archivo": tresd.cerrar(pid, str(d.get("escena")), str(d.get("lado")), int(d.get("total") or 0),
+                                    int(d.get("fps") or 0), ff.Ejecutor())}
 
 
 def _zip_temporal(escribir, nombre):

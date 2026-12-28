@@ -6,7 +6,7 @@ import time
 import traceback
 import uuid
 
-from . import calidad, config, db, ff, imagenes, pack, proyectos, render, sonido, subs, voz
+from . import calidad, config, db, ff, ia, imagenes, pack, proyectos, render, sonido, subs, voz
 
 INTENTOS = 3  # por etapa, para fallos técnicos
 
@@ -158,8 +158,8 @@ class Produccion:
             raise Definitivo("Paquete no válido: " + "; ".join(inf["errores"][:6]))
         p = pack.cargar(self.base)
         self.estado("CREATIVE_READY", 0.02, f"Guion correcto: {inf['escenas']} escenas, {inf['duracion']:.0f} s")
-        if self.op.get("imagenes") == "fotos" and any(f["campo"] == "asset" for f in inf["faltan"]):
-            self.buscar_fotos(p, [f["escena"] for f in inf["faltan"] if f["campo"] == "asset"])
+        if self.op.get("imagenes") and any(f["campo"] == "asset" for f in inf["faltan"]):
+            self.rellenar(p, [f["escena"] for f in inf["faltan"] if f["campo"] == "asset"], formatos)
             inf = pack.validar(self.base, formatos)
             if inf["errores"]:
                 raise Definitivo("Paquete no válido: " + "; ".join(inf["errores"][:6]))
@@ -273,23 +273,31 @@ class Produccion:
             if x.name != "voz":
                 shutil.rmtree(x, ignore_errors=True) if x.is_dir() else x.unlink()
 
-    def buscar_fotos(self, p, faltan):
-        """Rellena las escenas sin imagen con fotos libres. Lo que no encuentre queda como recurso pendiente."""
-        faltan = list(dict.fromkeys(faltan))
+    def rellenar(self, p, faltan, formatos):
+        """Consigue las imágenes que faltan (fotos libres o IA). Lo que no salga queda como recurso pendiente."""
+        escenas = [e for e in p["escenas"] if e["id"] in set(faltan)]
+        con_ia = self.op["imagenes"] == "ia"
+        medida = ia.tamano(len(escenas) * len(formatos))
         seguidos = 0
-        for n, e in enumerate([x for x in p["escenas"] if x["id"] in faltan], 1):
+        for n, e in enumerate(escenas, 1):
             self.ej.comprobar()
-            db.actualizar(self.pid, detalle=f"Buscando fotos: {n} de {len(faltan)}")
+            db.actualizar(self.pid, detalle=f"{'Creando imágenes' if con_ia else 'Buscando fotos'}: {n} de {len(escenas)}")
             try:
-                f = imagenes.conseguir(self.base, e, p["proyecto"], self.ej)
-                db.evento(self.pid, f"{e['id']}: foto «{f['titulo']}» ({f['licencia']}), búsqueda «{f['busqueda']}»" if f
-                          else f"{e['id']}: no hay ninguna foto libre adecuada", "info" if f else "aviso")
+                if con_ia:
+                    ia.crear(self.base, e, p["edicion"], formatos, medida, self.ej)
+                    db.evento(self.pid, f"{e['id']}: imagen creada con IA")
+                else:
+                    f = imagenes.conseguir(self.base, e, p["proyecto"], self.ej)
+                    db.evento(self.pid, f"{e['id']}: foto «{f['titulo']}» ({f['licencia']}), búsqueda «{f['busqueda']}»"
+                              if f else f"{e['id']}: no hay ninguna foto libre adecuada", "info" if f else "aviso")
                 seguidos = 0
-            except imagenes.SinRed as x:
-                db.evento(self.pid, f"{e['id']}: no se pudo conseguir la foto: {x}", "aviso")
+            except (imagenes.SinRed, ia.ErrorIA) as x:
+                db.evento(self.pid, f"{e['id']}: sin imagen: {x}", "aviso")
                 seguidos += 1
+                if getattr(x, "parar", False):
+                    raise Espera("recursos", f"Imágenes con IA: {x}. Lo ya creado se conserva.") from None
                 if seguidos == 2:  # no insistir contra un servicio caído
-                    db.evento(self.pid, "Wikimedia no responde; reanuda la producción más tarde o sube tus fotos", "aviso")
+                    db.evento(self.pid, "El servicio no responde; reanuda más tarde o sube tus imágenes", "aviso")
                     return
 
     def musica_usuario(self):

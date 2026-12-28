@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
-from . import __version__, config, db, ff, imagenes, pack, proyectos, voz
+from . import __version__, config, db, ff, ia, imagenes, pack, proyectos, voz
 from .orquestador import Orquestador
 
 LOCALES = {"127.0.0.1", "localhost", "::1", "[::1]"}
@@ -70,7 +70,7 @@ def _error(codigo):
 
 app.add_exception_handler(proyectos.NoExiste, _error(404))
 app.add_exception_handler(proyectos.Ocupado, _error(409))
-for _c in (imagenes.SinRed, pack.ErrorPack, voz.ErrorVoz, ff.ErrorFF, ValueError):
+for _c in (ia.ErrorIA, imagenes.SinRed, pack.ErrorPack, voz.ErrorVoz, ff.ErrorFF, ValueError):
     app.add_exception_handler(_c, _error(400))
 
 
@@ -143,7 +143,7 @@ def estado():
             "ram_libre_mb": mem.get("MemAvailable"), "disco_libre_gb": round(d.free / 1e9, 1),
             "disco_total_gb": round(d.total / 1e9, 1), "nucleos": os.cpu_count(), "datos": str(config.HOME),
             "tareas_max": config.MAX_TAREAS, "voces": voz.proveedores(db.ajustes()),
-            "voz_motivo": voz.motivo_robotica(), "puente_chatgpt": "manual"}
+            "ia": ia.conectada(), "voz_motivo": voz.motivo_robotica(), "puente_chatgpt": "manual"}
 
 
 @app.get("/api/ajustes")
@@ -173,7 +173,7 @@ def _limpiar_opciones(d, extra=()):
             r[k] = v
         elif k == "musica" and k in extra and (v is None or isinstance(v, str)):
             r[k] = v
-        elif k == "imagenes" and k in extra and v in (None, "fotos"):
+        elif k == "imagenes" and k in extra and v in (None, "fotos", "ia"):
             r[k] = v
         elif k in config.AJUSTES or k in extra:
             raise ValueError(f"Valor no válido para {k}")
@@ -267,8 +267,8 @@ async def subir_asset(pid: str, req: Request, nombre: str, escena: str = "", cam
 
 
 @app.post("/api/proyectos/{pid}/escenas/{escena}/foto")
-def otra_foto(pid: str, escena: str):
-    """Busca una foto libre distinta para una escena."""
+def otra_foto(pid: str, escena: str, fuente: str = "fotos"):
+    """Consigue una imagen distinta para una escena: foto libre o IA."""
     proyectos.obtener(pid)
     proyectos.libre(pid)
     base = proyectos.carpeta(pid) / "pack"
@@ -276,6 +276,10 @@ def otra_foto(pid: str, escena: str):
     e = next((x for x in p["escenas"] if x["id"] == escena), None)
     if not e:
         raise proyectos.NoExiste("La escena no existe")
+    if fuente == "ia":
+        n = ia.crear(base, e, p["edicion"], list(config.FORMATOS), "hd", ff.Ejecutor())
+        proyectos.tocar(pid)
+        return {"archivos": n, "autor": "IA"}
     f = imagenes.conseguir(base, e, p["proyecto"], ff.Ejecutor())
     if not f:
         raise ValueError("No hay más fotos libres para esta escena. Sube una tuya.")

@@ -26,6 +26,8 @@ TOKEN = os.environ.get("ULTRA_TOKEN", "")
 FFMPEG = os.environ.get("ULTRA_FFMPEG", "ffmpeg")
 FFPROBE = os.environ.get("ULTRA_FFPROBE", "ffprobe")
 MAX_TAREAS = max(1, int(os.environ.get("ULTRA_MAX_TAREAS", "1")))
+CF_CUENTA = os.environ.get("ULTRA_CF_CUENTA", "").strip().lower()
+CF_TOKEN = os.environ.get("ULTRA_CF_TOKEN", "").strip()
 HILOS = int(os.environ.get("ULTRA_HILOS", "0"))  # 0 = automático
 
 PROYECTOS = HOME / "proyectos"

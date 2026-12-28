@@ -362,13 +362,20 @@ def importar_json(d, destino, historial, trabajo):
 
 
 def asignar_asset(base, escena_id, campo, archivo):
-    """Enlaza un recurso recién subido con su escena en storyboard.json."""
+    """Enlaza un recurso con su escena. Un `asset` general sustituye también a los específicos de cada formato."""
+    asignar_varios(base, escena_id, {campo: archivo})
+
+
+def asignar_varios(base, escena_id, nombres):
     ruta = Path(base) / "storyboard.json"
     story = leer_json(ruta)
     escenas = story if isinstance(story, list) else story.get("scenes") or story.get("escenas")
     for i, e in enumerate(escenas):
         if _escena(e, i)["id"] == escena_id:
-            e[campo] = f"assets/{archivo}"
+            if "asset" in nombres:
+                e.pop("asset_vertical", None)
+                e.pop("asset_horizontal", None)
+            e.update({campo: f"assets/{archivo}" for campo, archivo in nombres.items()})
             escribir_json(ruta, story)
             return
     raise ErrorPack(f"No existe la escena {escena_id}")
@@ -420,6 +427,8 @@ Reglas:
 - La suma de "duration" debe dar {duracion}. Calcula 2,3 palabras por segundo.
 - "search_query": dos o tres búsquedas en inglés separadas por | para encontrar una foto real en Wikimedia Commons, de \
 la más concreta a la más general. Máximo 3 palabras cada una: lugares y objetos, nunca estilo ni emociones.
+- "visual_prompt": en inglés, entre 30 y 60 palabras: sujeto, lugar, acción, luz y encuadre. Repite en todas las escenas \
+los mismos rasgos de personajes y lugares.
 - "on_screen_text": máximo 6 palabras, o vacío.
 - camera: {", ".join(CAMARAS)}
 - transition (entrada a la escena): {", ".join(TRANSICIONES)}

@@ -42,12 +42,24 @@ de Android, pon Termux en «Sin restricciones»; si no, el sistema puede cerrarl
 
 Para ver el resultado antes de nada, pulsa **Probar el ejemplo**.
 
+## Imágenes con IA gratis (Cloudflare)
+
+1. Crea una cuenta gratuita en <https://dash.cloudflare.com/sign-up>. No actives ningún plan de pago.
+2. Abre <https://dash.cloudflare.com/?to=/:account/ai/workers-ai> y pulsa **Use REST API**.
+3. Pulsa **Create a Workers AI API Token**, confirma con **Create API Token** y copia la clave. Copia también el **Account ID**.
+4. En Termux: `bash conectar_cloudflare.sh`. Pega los dos datos y vuelve a abrir el programa con `bash iniciar.sh`.
+
+La clave es secreta: no la compartas ni la pegues en un chat. Cloudflare regala 10 000 neuronas al día. Un vídeo de 60 segundos
+en los dos formatos gasta unas 3700, así que alcanza para dos o tres al día. Al agotarse, la producción queda en espera y se
+reanuda al día siguiente. En un documental, no presentes una imagen de IA como si fuera una foto real de los hechos.
+
 ## Costes y privacidad
 
 | Pieza | Coste | ¿Sale algo del teléfono? |
 |---|---|---|
 | FFmpeg, voz Piper, voz eSpeak, música y efectos integrados | Gratis | No |
 | Fotos de Wikimedia Commons (opcional) | Gratis, con licencia libre | Sí, unas pocas palabras de búsqueda por escena |
+| Imágenes con IA de Cloudflare (opcional) | Gratis hasta la cuota diaria, con cuenta propia | Sí, la descripción visual de cada escena |
 | Voz Edge (opcional, desactivada) | Gratis, servicio no oficial | Sí, el texto del guion va a Microsoft |
 | ChatGPT | Tu propia cuenta | Lo que tú pegues |
 
@@ -65,7 +77,6 @@ Límites conocidos:
 
 - **No hay conexión automática con ChatGPT.** El intercambio es copiar y pegar. El diseño del puente está en `docs/ARQUITECTURA.md`.
 - Sin paquete creativo no hay vídeo: el programa no escribe el guion.
-- Busca fotos, pero no genera imágenes con IA. En temas de ficción es mejor subir las de ChatGPT.
 - La mayoría de las fotos exige citar al autor: copia los créditos del informe en la descripción al publicar. Las licencias
   CC BY-SA piden además compartir las adaptaciones con la misma licencia.
 - El inicio y el final de cada frase son exactos; el resaltado de cada palabra dentro de la frase es una estimación.

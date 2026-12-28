@@ -141,14 +141,21 @@ def creditos(base):
     return d if isinstance(d, dict) else {}
 
 
+def anotar(base, escena_id, ficha, vistas=None):
+    reg = creditos(base)
+    reg.setdefault("escenas", {})[escena_id] = ficha
+    if vistas is not None:
+        reg["vistas"] = sorted(vistas)
+    pack.escribir_json(Path(base) / CREDITOS, reg)
+
+
 def conseguir(base, escena, proyecto, ej):
     """Busca, descarga y enlaza una foto para la escena. Devuelve su ficha, o None si no hay ninguna adecuada.
 
     No repite fotos en el proyecto ni vuelve a ofrecer una ya cambiada: llamarla otra vez da «otra foto».
     """
     base = Path(base)
-    reg = creditos(base)
-    vistas = set(reg.get("vistas", []))
+    vistas = set(creditos(base).get("vistas", []))
     fallo = None
     for q in consultas(escena, proyecto):
         for c in [x for x in buscar(q, ej) if x["titulo"] not in vistas][:4]:
@@ -167,9 +174,7 @@ def conseguir(base, escena, proyecto, ej):
             pack.asignar_asset(base, escena["id"], "asset", n)
             ficha = {"archivo": f"assets/{n}", "titulo": c["titulo"], "autor": c["autor"], "licencia": c["licencia"],
                      "pagina": c["pagina"], "busqueda": q}
-            reg.setdefault("escenas", {})[escena["id"]] = ficha
-            reg["vistas"] = sorted(vistas)
-            pack.escribir_json(base / CREDITOS, reg)
+            anotar(base, escena["id"], ficha, vistas)
             return ficha
         if ej.cancelado.wait(1):
             ej.comprobar()
@@ -181,9 +186,13 @@ def conseguir(base, escena, proyecto, ej):
 def texto_creditos(base, escenas):
     """Créditos de las fotos que siguen en uso, listos para la descripción del vídeo."""
     fichas = creditos(base).get("escenas", {})
-    l = []
+    l, ia = [], False
     for e in escenas:
         f = fichas.get(e["id"])
-        if f and f["archivo"] in (e.get("asset"), e.get("asset_vertical"), e.get("asset_horizontal")):
+        usados = {e.get("asset"), e.get("asset_vertical"), e.get("asset_horizontal")}
+        if f and f.get("ia"):
+            ia = ia or bool(usados & set(f["archivos"]))
+        elif f and f["archivo"] in usados:
             l.append(f"- {f['titulo']}, de {f['autor']} ({f['licencia']}). {f['pagina']}")
-    return "Fotografías de Wikimedia Commons, recortadas y con ajustes de color:\n" + "\n".join(l) + "\n" if l else ""
+    t = "Fotografías de Wikimedia Commons, recortadas y con ajustes de color:\n" + "\n".join(l) + "\n" if l else ""
+    return t + ("Contiene imágenes creadas con inteligencia artificial (FLUX.2).\n" if ia else "")

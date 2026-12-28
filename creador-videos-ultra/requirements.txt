@@ -1,0 +1,6 @@
+# Versiones elegidas a propósito: son Python puro y se instalan en Termux (Python 3.14) sin compilar Rust.
+# FastAPI más reciente exige pydantic-core, que no publica binarios para Android.
+fastapi==0.115.14
+starlette==0.46.2
+pydantic==1.10.26
+uvicorn==0.58.0

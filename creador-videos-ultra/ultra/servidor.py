@@ -148,8 +148,8 @@ def estado():
             "ram_libre_mb": mem.get("MemAvailable"), "disco_libre_gb": round(d.free / 1e9, 1),
             "disco_total_gb": round(d.total / 1e9, 1), "nucleos": os.cpu_count(), "datos": str(config.HOME),
             "tareas_max": config.MAX_TAREAS, "voces": voz.proveedores(db.ajustes()),
-            "ia": ia.conectada(), "mover": mover.conectada(), "clips": {"conectada": clips.conectada(), "gastado_mes": clips.gastado_mes(),
-                                            "tope": config.GEMINI_TOPE}, "voz_motivo": voz.motivo_robotica(), "puente_chatgpt": "manual"}
+            "ia": ia.conectada(), "mover": mover.conectada(), "clips": {"conectada": clips.conectada(), "nombre": clips.nombre(), "resoluciones": list(clips.precios()), "gastado_mes": clips.gastado_mes(),
+                                            "tope": clips.tope()}, "voz_motivo": voz.motivo_robotica(), "puente_chatgpt": "manual"}
 
 
 @app.get("/api/ajustes")
@@ -409,7 +409,7 @@ def presupuesto_clips(pid: str, formatos: str, resolucion: str = "720p"):
     """Lo que costarían los clips con IA. No gasta nada."""
     proyectos.obtener(pid)
     f = [x for x in config.FORMATOS if x in formatos.split(",")]
-    if not f or resolucion not in clips.PRECIO:
+    if not f or resolucion not in clips.precios():
         raise ValueError("Elige al menos un formato")
     return clips.presupuesto(proyectos.carpeta(pid) / "pack", f, resolucion)
 

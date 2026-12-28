@@ -278,7 +278,7 @@ class Produccion:
                 shutil.rmtree(x, ignore_errors=True) if x.is_dir() else x.unlink()
 
     def clips(self, formatos):
-        """Clips con IA de Google ya autorizados. Devuelve los dólares gastados, según la tarifa de Google."""
+        """Clips con IA ya autorizados. Devuelve los dólares gastados, según la tarifa publicada."""
         aut = self.op["clips"]
         try:
             n, fallos = clips.crear(self.proy["id"], self.base, aut, self.ej, lambda i, t: db.actualizar(
@@ -286,7 +286,7 @@ class Produccion:
         except clips.ErrorClip as x:
             raise Espera("recursos", f"Clips con IA: {x}. Lo ya creado se conserva.") from None
         usd = clips.gastado(aut["autorizacion"])
-        db.evento(self.pid, f"{n} clips creados con IA de Google; gasto aproximado: {usd:.2f} $ de {aut['usd']:.2f} $")
+        db.evento(self.pid, f"{n} clips creados con IA de {clips.nombre()}; gasto aproximado: {usd:.2f} $ de {aut['usd']:.2f} $")
         for e, x in fallos:
             db.evento(self.pid, f"{e}: sin clip de vídeo: {x}", "aviso")
         return usd
@@ -349,7 +349,7 @@ def informe_md(proy, r):
          f"- Resultado: {'APROBADO' if r['ok'] else 'NO APROBADO'}{' (BORRADOR con imágenes de relleno)' if r['borrador'] else ''}",
          f"- Duración: {r['duracion']} s (pedida: {r['pedida']} s)", f"- Calidad: {r['calidad']} a {r['fps']} fps",
          f"- Voz: {r['voz']}", f"- Música: {r['musica']}",
-         *([f"- Clips con IA de Google: unos {r['clips_usd']:.2f} dólares"] if r.get("clips_usd") else []), "", "## Archivos", ""]
+         *([f"- Clips con IA: unos {r['clips_usd']:.2f} dólares"] if r.get("clips_usd") else []), "", "## Archivos", ""]
     l += [f"- {f}: {v['archivo']} ({v['mb']} MB)" for f, v in r["videos"].items()]
     for f, q in r["qc"].items():
         l += ["", f"## Control de calidad {f}", "", "| Prueba | Resultado | Medida |", "|---|---|---|"]

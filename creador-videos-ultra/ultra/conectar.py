@@ -20,7 +20,7 @@ def guardar(valores):
 
 def _clave(servicio):
     c = getpass.getpass("Clave API (al pegarla no se verá nada; pulsa Enter): ").strip()
-    if not re.fullmatch(r"[\w.-]{20,300}", c):
+    if not re.fullmatch(r"[\w.|:-]{20,300}", c):
         raise SystemExit(f"ERROR: eso no parece una clave. Cópiala entera desde {servicio}.")
     return c
 
@@ -52,13 +52,29 @@ def elevenlabs():
     print(f"\nListo: {n} voces disponibles. No se usará hasta que la elijas en Ajustes.")
 
 
+def _tope():
+    t = input("Tope de gasto al mes en dólares (pulsa Enter para 5): ").strip().replace(",", ".") or "5"
+    if not re.fullmatch(r"\d{1,3}(\.\d{1,2})?", t):
+        raise SystemExit("ERROR: escribe solo un número, por ejemplo 5")
+    return t
+
+
+def muse():
+    print("Conectar Muse, de Meta, para crear clips de vídeo. ATENCIÓN: es DE PAGO. Meta cobra a tu cuenta 0,08 dólares por\n"
+          "segundo de vídeo. Conectar no gasta nada y el programa pide permiso antes de cada gasto.\n")
+    config.META_CLAVE = _clave("dev.meta.ai")
+    t = _tope()
+    clips.verificar()
+    guardar({"ULTRA_META_CLAVE": config.META_CLAVE, "ULTRA_META_TOPE": t})
+    print(f"\nListo: Muse conectado, con un tope de {t} dólares al mes. La clave se queda en este dispositivo.")
+
+
 def google():
     print("Conectar Google para crear clips de vídeo. ATENCIÓN: es DE PAGO. Google cobra a tu cuenta unos 0,07 dólares por\n"
           "segundo de vídeo. Conectar no gasta nada y el programa pide permiso antes de cada gasto.\n")
     config.GEMINI_CLAVE = _clave("Google AI Studio")
-    t = input("Tope de gasto al mes en dólares (pulsa Enter para 5): ").strip().replace(",", ".") or "5"
-    if not re.fullmatch(r"\d{1,3}(\.\d{1,2})?", t):
-        raise SystemExit("ERROR: escribe solo un número, por ejemplo 5")
+    t = _tope()
+    config.META_CLAVE = ""
     clips.verificar()
     guardar({"ULTRA_GEMINI_CLAVE": config.GEMINI_CLAVE, "ULTRA_GEMINI_TOPE": t})
     print(f"\nListo: Google conectado, con un tope de {t} dólares al mes. La clave se queda en este dispositivo.")
@@ -66,6 +82,6 @@ def google():
 
 if __name__ == "__main__":
     try:
-        {"cloudflare": cloudflare, "elevenlabs": elevenlabs, "google": google, "huggingface": huggingface}[sys.argv[1]]()
+        {"cloudflare": cloudflare, "elevenlabs": elevenlabs, "google": google, "huggingface": huggingface, "muse": muse}[sys.argv[1]]()
     except (clips.ErrorClip, ia.ErrorIA, eleven.ErrorEleven, mover.ErrorMover) as e:
         raise SystemExit(f"ERROR: no se ha guardado nada. {e}") from None

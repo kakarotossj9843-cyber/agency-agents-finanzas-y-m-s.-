@@ -186,13 +186,14 @@ def conseguir(base, escena, proyecto, ej):
 def texto_creditos(base, escenas):
     """Créditos de las fotos que siguen en uso, listos para la descripción del vídeo."""
     fichas = creditos(base).get("escenas", {})
-    l, ia, tierra, clip, mov = [], False, False, False, False
+    l, ia, tierra, clip, mov, meta = [], False, False, False, False, False
     for e in escenas:
         f = fichas.get(e["id"])
         usados = {e.get("asset"), e.get("asset_vertical"), e.get("asset_horizontal")}
         usados |= {g["foto"] for g in pack._dicc(e.get("foto3d")).values() if g["clip"] in usados}
         tierra = tierra or tresd.mundo(e)[0] == "globo" and any(re.search(r"_3d\d", str(x)) for x in usados)
         clip = clip or any("_clipia" in str(x) for x in usados)
+        meta = meta or any("_clipmuse" in str(x) for x in usados)
         mov = mov or any("_mov" in str(x) for x in usados)
         if f and f.get("ia"):
             ia = ia or bool(usados & set(f["archivos"]))
@@ -201,5 +202,6 @@ def texto_creditos(base, escenas):
     t = "Fotografías de Wikimedia Commons, recortadas y con ajustes de color:\n" + "\n".join(l) + "\n" if l else ""
     t += "Mapa de la Tierra: NASA.\n" if tierra else ""
     t += "Contiene vídeos creados con inteligencia artificial (Google Gemini Omni).\n" if clip else ""
+    t += "Contiene vídeos creados con inteligencia artificial (Meta Muse Video).\n" if meta else ""
     t += "Contiene fotos animadas con inteligencia artificial.\n" if mov else ""
     return t + ("Contiene imágenes creadas con inteligencia artificial (FLUX.2).\n" if ia else "")

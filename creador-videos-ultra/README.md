@@ -59,7 +59,7 @@ Pulsa **Animar las fotos en 3D** en el proyecto, o **Animar esta foto** en una e
 está lejos en tu imagen y mueve la cámara dentro de ella. Sirve cualquier foto o dibujo y la imagen no se cambia por otra.
 **Quitar animación** devuelve la foto original.
 
-Se mueve la cámara, no el sujeto: un pato no nadará. Para eso hay tres caminos.
+Se mueve la cámara, no el sujeto: un pato no nadará. Para eso hay cuatro caminos.
 
 ### Mover al sujeto gratis (Hugging Face)
 
@@ -79,8 +79,17 @@ cola o dejar de funcionar.
 2. Pulsa **Copiar texto y abrir Meta AI**. Sube la imagen, toca **Animar** y pega el texto.
 3. Guarda el vídeo en el teléfono y colócalo con **Subir el clip**.
 
-No necesita clave. Meta no publica cuántos clips permite y puede faltar **Animar** en algún país. Su clave para programas (Meta
-Model API) sí es de pago: 0,08 dólares por segundo de vídeo.
+No necesita clave. Meta no publica cuántos clips permite y puede faltar **Animar** en algún país. La clave es otra cosa:
+
+### Mover al sujeto con la clave de Muse, de Meta (de pago)
+
+1. Entra en <https://dev.meta.ai> con tu cuenta, añade un método de pago y crea una clave API.
+2. En Termux: `bash conectar_muse.sh`. Pega la clave, elige tu tope mensual y vuelve a abrir el programa.
+3. En una escena con foto, pulsa **Mover con Muse**. Verás el precio y tendrás que aceptarlo.
+
+Cuesta 0,08 dólares por segundo, con un mínimo de 4 segundos: 0,32 dólares el clip más corto. Sale a 720p. Se envían a Meta la
+foto y su descripción. Muse usa tu foto como referencia, así que el encuadre puede variar un poco. Si no funciona en tu país,
+Meta lo avisa al entrar.
 
 ### Mover al sujeto con Google Flow
 
@@ -103,6 +112,7 @@ memoria, usa 720p.
 | Imágenes con IA de Cloudflare (opcional) | Gratis hasta la cuota diaria, con cuenta propia | Sí, la descripción visual de cada escena |
 | Animación 3D de fotos (Depth Anything V2 Small, Apache 2.0) y escenarios 3D (Three.js) | Gratis, las dibuja el propio teléfono | No |
 | Movimiento con IA en Hugging Face (opcional) | Gratis hasta la cuota diaria, con cuenta propia | Sí, la foto recortada y la descripción de cada escena elegida |
+| Clips con Muse, de Meta (opcional) | **De pago**: 0,08 dólares por segundo, con permiso y tope mensual | Sí, la foto y la descripción de las escenas elegidas |
 | Clips con IA de Google (opcional) | **De pago**: por segundo de vídeo, con permiso y tope mensual | Sí, la descripción visual de las escenas elegidas |
 | Voz ElevenLabs (opcional) | **De pago**: gasta créditos de tu cuenta | Sí, la narración |
 | Voz Edge (opcional, desactivada) | Gratis, servicio no oficial | Sí, el texto del guion va a Microsoft |

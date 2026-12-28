@@ -15,7 +15,7 @@ Panel web ──► API FastAPI ──► Orquestador (cola en SQLite, 1 tarea) 
 | `profundidad.py` | Mapa de profundidad de una foto (Depth Anything V2 Small con onnxruntime), guardado en `trabajo/prof` |
 | `mover.py` | Clips gratuitos a partir de la foto (LTX-2.5 o Wan 2.2), por la API Gradio de Spaces públicos de Hugging Face |
 | `tresd.py`, `web/3d/mundos.js` | Escenas 3D: el navegador dibuja con WebGL y el servidor monta el clip exacto |
-| `clips.py` | Clips de vídeo con Gemini Omni Flash: autorización, tope mensual y registro de gastos |
+| `clips.py` | Clips de vídeo de pago con Muse Video 2 (Meta) o Gemini Omni Flash (Google): autorización, tope mensual y registro de gastos |
 | `eleven.py` | Voz ElevenLabs opcional, con caché de frases pagadas |
 | `ia.py`, `conectar.py` | Imágenes con FLUX.2 en Cloudflare, cuota gratuita y alta de la clave |
 | `voz.py` | Proveedores de voz, una síntesis por frase, nivelado |

@@ -190,17 +190,17 @@ const esClip=f=>f&&/\.(mp4|mov|webm|mkv|m4v)$/i.test(f)&&!/_3d(foto)?\d+_/.test(
 function flujo(p){
   const lado=localStorage.lado||"vertical",hay=e=>esClip(e.archivos["asset_"+lado])||esClip(e.archivos.asset),pend=p.escenas.filter(e=>!hay(e)),e=pend[salto%(pend.length||1)];
   FLU={id:p.id,lado,pend,e,todas:p.escenas};
-  $("#flu").innerHTML=`<b>Clips con Google Flow</b><p class="s">${p.escenas.length-pend.length} de ${p.escenas.length} escenas con clip${pend.length?`. Los que faltan gastan unos ${pend.reduce((s,x)=>s+x.clip_s*3,0)} créditos de Flow en 720p`:""}.</p>
+  $("#flu").innerHTML=`<b>Clips con Meta AI o Google Flow</b><p class="s">${p.escenas.length-pend.length} de ${p.escenas.length} escenas con clip${pend.length?`. Meta AI es gratis; en Flow, los que faltan gastan unos ${pend.reduce((s,x)=>s+x.clip_s*3,0)} créditos en 720p`:""}.</p>
   <label for="lad">Formato</label><select id="lad"><option value="vertical">Vertical 9:16</option><option value="horizontal" ${lado=="horizontal"?"selected":""}>Horizontal 16:9</option></select>
   ${e?`<p style="margin-top:14px"><b>Escena ${h(e.id)}: clip ${lado} de ${e.clip_s} segundos</b></p><p class="s">${h(e.narration||e.on_screen_text)}</p>
-  ${e.foto[lado]?`<a class="b ancho" style="margin-top:10px" href="/api/proyectos/${p.id}/3d/foto/${u(e.id)}/${lado}/foto" download="${h(e.id)}.jpg">Guardar la imagen de ${h(e.id)}</a><p class="s" style="margin-top:6px">En Flow, añádela como primer fotograma: moverá esa misma imagen.</p>`:""}
-  <button class="pri ancho" style="margin-top:10px" data-a="fabrir">1. Copiar texto y abrir Flow</button><textarea id="flt" readonly hidden style="margin-top:10px" aria-label="Texto para Flow"></textarea>
+  ${e.foto[lado]?`<a class="b ancho" style="margin-top:10px" href="/api/proyectos/${p.id}/3d/foto/${u(e.id)}/${lado}/foto" download="${h(e.id)}.jpg">Guardar la imagen de ${h(e.id)}</a><p class="s" style="margin-top:6px">En Meta AI, súbela y pulsa Animar. En Flow, añádela como primer fotograma. Las dos mueven esa misma imagen.</p>`:""}
+  <button class="pri ancho" style="margin-top:10px" data-a="fmeta">1. Copiar texto y abrir Meta AI (gratis)</button><button class="ancho" style="margin-top:10px" data-a="fabrir">1. Copiar texto y abrir Flow (tus créditos)</button><textarea id="flt" readonly hidden style="margin-top:10px" aria-label="Texto copiado"></textarea>
   <button class="ancho" style="margin-top:10px" data-a="fsubir">2. Subir el clip de ${h(e.id)}</button>
   ${pend.length>1?`<button class="ancho" style="margin-top:10px" data-a="fsaltar">Pasar a otra escena</button>
-  <details><summary>Hacer los ${pend.length} clips de una vez</summary><p class="s">Activa el Agente en Flow y pégale la lista. Al terminar, descarga los clips en orden y súbelos juntos. Comprueba abajo que cada uno quedó en su escena.</p>
+  <details><summary>Hacer los ${pend.length} clips de una vez en Flow</summary><p class="s">Activa el Agente en Flow y pégale la lista. Al terminar, descarga los clips en orden y súbelos juntos. Comprueba abajo que cada uno quedó en su escena.</p>
   <button class="ancho" style="margin-top:10px" data-a="fagente">Copiar la lista y abrir Flow</button><button class="ancho" style="margin-top:10px" data-a="fvarios">Subir varios clips</button></details>`:""}`:`<p class="et ok" style="margin-top:10px">Todas las escenas tienen clip ${lado}. Ya puedes iniciar la producción.</p>`}`;
   $("#lad").onchange=x=>{localStorage.lado=x.target.value;salto=0;flujo(p)}}
-async function aFlow(t){await copiar(t,$("#flt"));if($("#flt").hidden)open("https://labs.google/fx/tools/flow","_blank","noopener")}
+async function aFlow(t,web="https://labs.google/fx/tools/flow"){await copiar(t,$("#flt"));if($("#flt").hidden)open(web,"_blank","noopener")}
 /* Reparte clips: por nombre (s01…), por palabras del nombre que solo encajan con una escena o, si no, por orden de descarga. */
 function repartir(fs,todas,pend){
   const num=s=>+(s.match(/\d+/)||[NaN])[0],pal=s=>new Set(s.toLowerCase().match(/[a-z]{4,}/g)||[]),libres=[...pend],plan=[],resto=[];
@@ -263,6 +263,7 @@ async tres(b){
   const f=[];if($("#f9")?.checked??1)f.push("9:16");if($("#f16")?.checked??1)f.push("16:9");if(!f.length)throw Error("Elige al menos un formato");
   const g=$('[data-a="producir"]');if(g&&!pagar(g))return;
   const y=scrollY;await dibujar(b.dataset.id,{escena:b.dataset.e,tipo:$("#mun select").value,formatos:f,...($("#cal")?{calidad:$("#cal").value}:{})});msg("Escena animada");await pintar();scrollTo(0,y)},
+async fmeta(){await aFlow(`${FLU.e.foto[FLU.lado]?"Animate this photo. Keep the same subject and style; the subject moves naturally":`Create a ${FLU.lado=="vertical"?"vertical 9:16":"horizontal 16:9"} video`}. ${FLU.e.prompt_video}`,"https://www.meta.ai/")},
 async fabrir(){await aFlow(`${FLU.lado=="vertical"?"Vertical 9:16":"Horizontal 16:9"} video, ${FLU.e.clip_s} seconds. ${FLU.e.foto[FLU.lado]?"Animate the provided first frame. Keep exactly the same subject, composition and style; the subject moves naturally. ":""}${FLU.e.prompt_video}`)},
 async fagente(){await aFlow(`Create ${FLU.pend.length} separate videos, one for each numbered item below, in this order. All of them ${FLU.lado=="vertical"?"vertical 9:16":"horizontal 16:9"}, 720p, one output each, never merged. Rename each finished video with its code. Ask me once before spending credits.\n\n`+FLU.pend.map(e=>`${e.id} (${e.clip_s} seconds): ${e.prompt_video}`).join("\n\n"))},
 async fsaltar(){salto++;const p=await api("GET","proyectos/"+FLU.id);flujo(p)},

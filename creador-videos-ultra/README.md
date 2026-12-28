@@ -59,7 +59,7 @@ Pulsa **Animar las fotos en 3D** en el proyecto, o **Animar esta foto** en una e
 está lejos en tu imagen y mueve la cámara dentro de ella. Sirve cualquier foto o dibujo y la imagen no se cambia por otra.
 **Quitar animación** devuelve la foto original.
 
-Se mueve la cámara, no el sujeto: un pato no nadará. Para eso hay dos caminos.
+Se mueve la cámara, no el sujeto: un pato no nadará. Para eso hay tres caminos.
 
 ### Mover al sujeto gratis (Hugging Face)
 
@@ -73,9 +73,18 @@ que dan para unos 5 clips de hasta 5 segundos; al agotarse da un aviso y no cobr
 amplía. La licencia de LTX permite uso comercial a quien ingrese menos de 10 millones de dólares al año. Se envían la foto recortada y su descripción: no lo uses con fotos privadas. El servicio es de terceros y puede tener
 cola o dejar de funcionar.
 
+### Mover al sujeto gratis con Meta AI
+
+1. En «Clips con Meta AI o Google Flow», pulsa **Guardar la imagen**.
+2. Pulsa **Copiar texto y abrir Meta AI**. Sube la imagen, toca **Animar** y pega el texto.
+3. Guarda el vídeo en el teléfono y colócalo con **Subir el clip**.
+
+No necesita clave. Meta no publica cuántos clips permite y puede faltar **Animar** en algún país. Su clave para programas (Meta
+Model API) sí es de pago: 0,08 dólares por segundo de vídeo.
+
 ### Mover al sujeto con Google Flow
 
-Da mejor calidad y gasta tus créditos de Flow. En «Clips con Google Flow» pulsa **Guardar la imagen**, añádela en
+Da mejor calidad y gasta tus créditos de Flow. En «Clips con Meta AI o Google Flow» pulsa **Guardar la imagen**, añádela en
 Flow como primer fotograma, pega el texto copiado y sube el clip que te dé.
 
 **Escenario 3D** es otra cosa: sustituye la imagen por un mundo ya hecho. Hay nueve: mar con barco, fondo del mar, globo

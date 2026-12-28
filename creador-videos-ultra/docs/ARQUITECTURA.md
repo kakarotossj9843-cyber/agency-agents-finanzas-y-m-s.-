@@ -11,6 +11,7 @@ Panel web ──► API FastAPI ──► Orquestador (cola en SQLite, 1 tarea) 
 |---|---|
 | `pack.py` | Leer, validar e importar packs; texto del encargo para ChatGPT |
 | `proyectos.py` | Crear, duplicar, archivar, recuperar, subir recursos |
+| `imagenes.py` | Fotos libres de Wikimedia Commons, sin repetir, con créditos |
 | `voz.py` | Proveedores de voz, una síntesis por frase, nivelado |
 | `subs.py` | SRT y ASS (rótulos y palabra resaltada) |
 | `sonido.py` | Música y efectos integrados, ducking, mezcla a -14 LUFS |
@@ -44,7 +45,7 @@ finales superan todas las pruebas.
   codificar; el resto se une sin recomprimir. La memoria no crece con la duración y un cierre solo pierde la pieza en curso.
 - **Cámara con `perspective`**, no con `zoompan`: el recorrido es subpíxel y no tiembla.
 - **La voz manda.** Los tiempos se calculan después de sintetizar cada frase, así que la sincronía no se estima.
-- **Voz Piper sin su paquete.** `piper-tts` no publica binarios para Android; se usan directamente `espeak` y `onnxruntime`, que
+- **Voz Piper sin su paquete.** `piper-tts` no publica binarios para Android; se usan directamente `espeak` y `python-onnxruntime`, que
   Termux sí ofrece.
 - **FastAPI 0.115 con Pydantic 1.10.** Las versiones nuevas obligan a compilar Rust en el teléfono.
 

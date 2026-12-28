@@ -6,7 +6,7 @@ import time
 import traceback
 import uuid
 
-from . import calidad, config, db, ff, pack, proyectos, render, sonido, subs, voz
+from . import calidad, config, db, ff, imagenes, pack, proyectos, render, sonido, subs, voz
 
 INTENTOS = 3  # por etapa, para fallos técnicos
 
@@ -158,6 +158,12 @@ class Produccion:
             raise Definitivo("Paquete no válido: " + "; ".join(inf["errores"][:6]))
         p = pack.cargar(self.base)
         self.estado("CREATIVE_READY", 0.02, f"Guion correcto: {inf['escenas']} escenas, {inf['duracion']:.0f} s")
+        if self.op.get("imagenes") == "fotos" and any(f["campo"] == "asset" for f in inf["faltan"]):
+            self.buscar_fotos(p, [f["escena"] for f in inf["faltan"] if f["campo"] == "asset"])
+            inf = pack.validar(self.base, formatos)
+            if inf["errores"]:
+                raise Definitivo("Paquete no válido: " + "; ".join(inf["errores"][:6]))
+            p = pack.cargar(self.base)
         if inf["faltan"] and not borrador:
             raise Espera("recursos", "Faltan recursos en: " + ", ".join(
                 dict.fromkeys(f["escena"] for f in inf["faltan"])))
@@ -220,6 +226,10 @@ class Produccion:
         videos = {f: self.etapa(f"Render {f}", lambda: renderizar(f)) for f in formatos}
         (destino / "subtitulos.srt").write_text(subs.srt(plan), encoding="utf-8")
 
+        creditos = imagenes.texto_creditos(self.base, p["escenas"])
+        if creditos:
+            (destino / "creditos.txt").write_text(creditos, encoding="utf-8")
+
         self.estado("QUALITY_CHECK", 0.92, "Revisando los vídeos")
         revisar = lambda: {f: calidad.revisar(v, plan, f, cal, trabajo / "voz.wav", info["silencio"], self.ej, borrador)
                            for f, v in videos.items()}  # noqa: E731
@@ -244,7 +254,7 @@ class Produccion:
             "ok": ok, "duracion": round(plan["dur"], 2), "pedida": self.proy["duracion"], "calidad": cal, "fps": fps,
             "voz": f"{prov} {nombre}".strip(), "musica": info["musica"], "borrador": borrador and bool(inf["faltan"]),
             "segundos_proceso": round(time.time() - self.t0), "avisos": inf["avisos"] + plan["avisos"],
-            "corregido": correcciones if ok else [], "qc": qc,
+            "corregido": correcciones if ok else [], "qc": qc, "creditos": creditos,
             "videos": {f: {"archivo": v.name, "mb": round(v.stat().st_size / 1e6, 1)} for f, v in videos.items()},
             "escenas": [{"id": e["id"], "inicio": round(e["inicio"], 2), "duracion": round(e["dur"], 2)}
                         for e in plan["escenas"]]}
@@ -262,6 +272,25 @@ class Produccion:
         for x in trabajo.iterdir():  # la exportación ya está verificada: solo se conserva la voz
             if x.name != "voz":
                 shutil.rmtree(x, ignore_errors=True) if x.is_dir() else x.unlink()
+
+    def buscar_fotos(self, p, faltan):
+        """Rellena las escenas sin imagen con fotos libres. Lo que no encuentre queda como recurso pendiente."""
+        faltan = list(dict.fromkeys(faltan))
+        seguidos = 0
+        for n, e in enumerate([x for x in p["escenas"] if x["id"] in faltan], 1):
+            self.ej.comprobar()
+            db.actualizar(self.pid, detalle=f"Buscando fotos: {n} de {len(faltan)}")
+            try:
+                f = imagenes.conseguir(self.base, e, p["proyecto"], self.ej)
+                db.evento(self.pid, f"{e['id']}: foto «{f['titulo']}» ({f['licencia']}), búsqueda «{f['busqueda']}»" if f
+                          else f"{e['id']}: no hay ninguna foto libre adecuada", "info" if f else "aviso")
+                seguidos = 0
+            except imagenes.SinRed as x:
+                db.evento(self.pid, f"{e['id']}: no se pudo conseguir la foto: {x}", "aviso")
+                seguidos += 1
+                if seguidos == 2:  # no insistir contra un servicio caído
+                    db.evento(self.pid, "Wikimedia no responde; reanuda la producción más tarde o sube tus fotos", "aviso")
+                    return
 
     def musica_usuario(self):
         m = self.op.get("musica")
@@ -300,6 +329,8 @@ def informe_md(proy, r):
         l += [f"| {x['prueba']} | {'correcto' if x['ok'] else 'FALLO'} | {x['detalle']} |" for x in q["pruebas"]]
     l += ["", "## Escenas", "", "| Escena | Inicio | Duración |", "|---|---|---|"]
     l += [f"| {e['id']} | {e['inicio']} s | {e['duracion']} s |" for e in r["escenas"]]
+    if r["creditos"]:
+        l += ["", "## Créditos", "", r["creditos"].strip()]
     if r["avisos"] or r["corregido"]:
         l += ["", "## Avisos para la dirección creativa", ""]
         l += [f"- {a}" for a in r["avisos"]] + [f"- Corregido automáticamente: {a}" for a in r["corregido"]]

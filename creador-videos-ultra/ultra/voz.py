@@ -1,4 +1,5 @@
 """Motor de voz. Cada frase se sintetiza por separado: así su inicio y fin en el vídeo son exactos."""
+import functools
 import hashlib
 import importlib.util
 import json
@@ -35,9 +36,27 @@ def _hay(modulo):
     return importlib.util.find_spec(modulo) is not None
 
 
+@functools.lru_cache(maxsize=1)
+def motor_neuronal():
+    """None si la voz natural puede funcionar aquí; si no, el motivo. Importa de verdad: estar instalado no basta."""
+    if not _espeak():
+        return "falta espeak"
+    try:
+        import numpy  # noqa: F401
+        import onnxruntime
+        onnxruntime.InferenceSession  # noqa: B018
+    except Exception as e:  # noqa: BLE001 - un binario mal enlazado puede lanzar cualquier cosa
+        return f"{type(e).__name__}: {str(e)[:200]}"
+    return None
+
+
+def motivo_robotica():
+    return motor_neuronal() or (None if modelos_piper() else "falta descargar la voz")
+
+
 def proveedores(ajustes):
     """Estado real de cada proveedor en este dispositivo."""
-    piper = bool(_espeak() and _hay("onnxruntime") and _hay("numpy") and modelos_piper())
+    piper = motivo_robotica() is None
     return {
         "piper": {"nombre": "Piper (natural, sin conexión)", "coste": "gratis", "disponible": piper,
                   "voces": modelos_piper()},

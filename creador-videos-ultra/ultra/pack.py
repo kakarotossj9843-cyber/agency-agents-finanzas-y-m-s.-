@@ -14,7 +14,7 @@ VERSION = "1.0"
 OBLIGATORIOS = ["project.json", "storyboard.json"]
 RECOMENDADOS = ["creative_brief.md", "research.md", "script.md", "narration.txt", "scene_prompts.json",
                 "editing_instructions.json", "quality_check.json"]
-CONOCIDOS = set(OBLIGATORIOS + RECOMENDADOS + ["subtitles.srt"])
+CONOCIDOS = set(OBLIGATORIOS + RECOMENDADOS + ["subtitles.srt", "creditos.json"])
 MAX_ZIP = 1_500_000_000
 MAX_FICHEROS = 600
 MAX_ESCENAS = 200
@@ -32,7 +32,7 @@ ALIAS = {
     "narration": ["narracion", "narración", "voiceover"], "on_screen_text": ["texto_en_pantalla", "screen_text"],
     "asset": ["image", "imagen", "clip", "file"], "visual_prompt": ["prompt", "prompt_visual", "image_prompt"],
     "camera": ["camera_movement", "movimiento_camara", "camara"], "transition": ["transicion", "transición"],
-    "sfx": ["efectos", "sound_effects"], "ambience": ["ambiente"], "editing": ["edicion", "edición"],
+    "sfx": ["efectos", "sound_effects"], "ambience": ["ambiente"], "search_query": ["busqueda", "búsqueda"], "editing": ["edicion", "edición"],
 }
 
 
@@ -352,6 +352,8 @@ def importar_json(d, destino, historial, trabajo):
         cargar(trabajo)
         if (destino / "assets").is_dir():
             shutil.copytree(destino / "assets", trabajo / "assets")
+            if (destino / "creditos.json").is_file():
+                shutil.copy2(destino / "creditos.json", trabajo / "creditos.json")
         else:
             (trabajo / "assets").mkdir()
         _reemplazar(trabajo, destino, historial)
@@ -391,7 +393,7 @@ def encargo(tema, duracion, titulo=""):
         "script": "Guion completo en Markdown",
         "storyboard": {"scenes": [{
             "id": "s01", "duration": 6, "narration": "Frase exacta que dirá la voz.",
-            "on_screen_text": "TEXTO CORTO", "visual_prompt": "Prompt detallado de la imagen",
+            "on_screen_text": "TEXTO CORTO", "visual_prompt": "Prompt detallado de la imagen", "search_query": "Piura flood | flooded street",
             "asset": "assets/s01.png", "camera": "zoom_in", "transition": "fade",
             "sfx": ["impacto"], "ambience": "lluvia", "editing": {"intensity": 1.0, "focus": [0.5, 0.4]}}]},
         "editing_instructions": {
@@ -416,6 +418,8 @@ Responde con UN SOLO bloque de código JSON con esta estructura exacta (los valo
 Reglas:
 - "narration" es el texto literal que se locuta. Escribe las siglas y cifras como deban leerse.
 - La suma de "duration" debe dar {duracion}. Calcula 2,3 palabras por segundo.
+- "search_query": dos o tres búsquedas en inglés separadas por | para encontrar una foto real en Wikimedia Commons, de \
+la más concreta a la más general. Máximo 3 palabras cada una: lugares y objetos, nunca estilo ni emociones.
 - "on_screen_text": máximo 6 palabras, o vacío.
 - camera: {", ".join(CAMARAS)}
 - transition (entrada a la escena): {", ".join(TRANSICIONES)}

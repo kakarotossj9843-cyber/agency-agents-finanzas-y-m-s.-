@@ -37,8 +37,8 @@ de Android, pon Termux en «Sin restricciones»; si no, el sistema puede cerrarl
 1. En **Nuevo**, escribe el tema y crea el proyecto.
 2. Pulsa **Copiar encargo para ChatGPT** y pégalo en ChatGPT.
 3. Copia su respuesta, pégala en el proyecto e impórtala. También admite un ZIP.
-4. Sube las imágenes que ChatGPT haya creado; puedes seleccionarlas todas a la vez.
-5. Pulsa **Iniciar producción**. Al acabar, descarga los vídeos y el informe para ChatGPT.
+4. Imágenes: sube las que haya creado ChatGPT (todas a la vez, si quieres) o deja que el programa busque **fotos reales gratis**.
+5. Pulsa **Iniciar producción**. Si alguna foto no encaja, cámbiala con **Otra foto** y vuelve a producir. Al acabar, descarga los vídeos y el informe para ChatGPT.
 
 Para ver el resultado antes de nada, pulsa **Probar el ejemplo**.
 
@@ -47,6 +47,7 @@ Para ver el resultado antes de nada, pulsa **Probar el ejemplo**.
 | Pieza | Coste | ¿Sale algo del teléfono? |
 |---|---|---|
 | FFmpeg, voz Piper, voz eSpeak, música y efectos integrados | Gratis | No |
+| Fotos de Wikimedia Commons (opcional) | Gratis, con licencia libre | Sí, unas pocas palabras de búsqueda por escena |
 | Voz Edge (opcional, desactivada) | Gratis, servicio no oficial | Sí, el texto del guion va a Microsoft |
 | ChatGPT | Tu propia cuenta | Lo que tú pegues |
 
@@ -63,10 +64,18 @@ parada y reanudación, control de calidad e informes.
 Límites conocidos:
 
 - **No hay conexión automática con ChatGPT.** El intercambio es copiar y pegar. El diseño del puente está en `docs/ARQUITECTURA.md`.
-- Sin paquete creativo no hay vídeo: el programa no inventa el guion ni las imágenes.
+- Sin paquete creativo no hay vídeo: el programa no escribe el guion.
+- Busca fotos, pero no genera imágenes con IA. En temas de ficción es mejor subir las de ChatGPT.
+- La mayoría de las fotos exige citar al autor: copia los créditos del informe en la descripción al publicar. Las licencias
+  CC BY-SA piden además compartir las adaptaciones con la misma licencia.
 - El inicio y el final de cada frase son exactos; el resaltado de cada palabra dentro de la frase es una estimación.
 - El audio original de los clips no se usa.
-- Está probado en Linux con las mismas versiones de Python y de las bibliotecas que usa Termux, **no en un teléfono real**.
+- Está probado en Linux con las mismas versiones de Python y de las bibliotecas que usa Termux, y se ha usado en un Vivo.
+
+## Si la voz suena robótica
+
+Falta el motor de voz natural. Repite `bash instalar.sh`: si no puede activarlo, muestra el motivo al final. También aparece en
+**Ajustes**, en «Voz natural sin conexión».
 
 ## Pruebas
 

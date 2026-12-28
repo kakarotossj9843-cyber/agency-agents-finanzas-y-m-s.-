@@ -27,6 +27,7 @@ Formato de intercambio entre ChatGPT y el motor. Se entrega de dos maneras equiv
   "narration": "Texto literal que dice la voz.",
   "on_screen_text": "TEXTO CORTO",
   "visual_prompt": "Prompt de la imagen",
+  "search_query": "Piura flood | flooded street",
   "asset": "assets/s01.png",
   "asset_vertical": "assets/s01_v.png",
   "asset_horizontal": "assets/s01_h.png",
@@ -40,6 +41,7 @@ Formato de intercambio entre ChatGPT y el motor. Se entrega de dos maneras equiv
 }
 ```
 
+- `search_query`: búsquedas para las fotos automáticas, de la más concreta a la más general, separadas por `|`.
 - `asset_vertical` y `asset_horizontal` tienen prioridad en su formato. Con `asset` basta.
 - `foreground` es un PNG con transparencia que se mueve distinto que el fondo y crea profundidad.
 - `narration_audio` sustituye a la voz sintética en esa escena.

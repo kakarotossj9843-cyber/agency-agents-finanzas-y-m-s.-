@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
-from . import __version__, config, db, ff, pack, proyectos, voz
+from . import __version__, config, db, ff, imagenes, pack, proyectos, voz
 from .orquestador import Orquestador
 
 LOCALES = {"127.0.0.1", "localhost", "::1", "[::1]"}
@@ -70,7 +70,7 @@ def _error(codigo):
 
 app.add_exception_handler(proyectos.NoExiste, _error(404))
 app.add_exception_handler(proyectos.Ocupado, _error(409))
-for _c in (pack.ErrorPack, voz.ErrorVoz, ff.ErrorFF, ValueError):
+for _c in (imagenes.SinRed, pack.ErrorPack, voz.ErrorVoz, ff.ErrorFF, ValueError):
     app.add_exception_handler(_c, _error(400))
 
 
@@ -143,7 +143,7 @@ def estado():
             "ram_libre_mb": mem.get("MemAvailable"), "disco_libre_gb": round(d.free / 1e9, 1),
             "disco_total_gb": round(d.total / 1e9, 1), "nucleos": os.cpu_count(), "datos": str(config.HOME),
             "tareas_max": config.MAX_TAREAS, "voces": voz.proveedores(db.ajustes()),
-            "puente_chatgpt": "manual"}
+            "voz_motivo": voz.motivo_robotica(), "puente_chatgpt": "manual"}
 
 
 @app.get("/api/ajustes")
@@ -172,6 +172,8 @@ def _limpiar_opciones(d, extra=()):
         elif k in ("permitir_voz_online", "borrador") and isinstance(v, bool) and (k in config.AJUSTES or k in extra):
             r[k] = v
         elif k == "musica" and k in extra and (v is None or isinstance(v, str)):
+            r[k] = v
+        elif k == "imagenes" and k in extra and v in (None, "fotos"):
             r[k] = v
         elif k in config.AJUSTES or k in extra:
             raise ValueError(f"Valor no válido para {k}")
@@ -264,6 +266,23 @@ async def subir_asset(pid: str, req: Request, nombre: str, escena: str = "", cam
     return {"archivo": n}
 
 
+@app.post("/api/proyectos/{pid}/escenas/{escena}/foto")
+def otra_foto(pid: str, escena: str):
+    """Busca una foto libre distinta para una escena."""
+    proyectos.obtener(pid)
+    proyectos.libre(pid)
+    base = proyectos.carpeta(pid) / "pack"
+    p = pack.cargar(base)
+    e = next((x for x in p["escenas"] if x["id"] == escena), None)
+    if not e:
+        raise proyectos.NoExiste("La escena no existe")
+    f = imagenes.conseguir(base, e, p["proyecto"], ff.Ejecutor())
+    if not f:
+        raise ValueError("No hay más fotos libres para esta escena. Sube una tuya.")
+    proyectos.tocar(pid)
+    return f
+
+
 @app.get("/api/proyectos/{pid}/assets/{nombre:path}")
 def ver_asset(pid: str, nombre: str):
     return FileResponse(archivo_en(proyectos.carpeta(pid) / "pack" / "assets", nombre))
@@ -293,7 +312,7 @@ def exportar(pid: str):
 # --- producciones ---
 @app.post("/api/proyectos/{pid}/producir")
 def producir(pid: str, d: dict = Body(default={})):
-    return orq.lanzar(pid, _limpiar_opciones(d, ("borrador", "musica")))
+    return orq.lanzar(pid, _limpiar_opciones(d, ("borrador", "musica", "imagenes")))
 
 
 @app.post("/api/producciones/{pid}/detener")
@@ -338,7 +357,7 @@ def archivo(pid: str, nombre: str, descargar: bool = False):
 def devolucion(pid: str):
     """ZIP ligero para ChatGPT: informe, subtítulos y láminas de fotogramas (sin los vídeos)."""
     d = _destino(pid)
-    fs = [f for f in sorted(d.glob("*")) if f.suffix in (".md", ".json", ".srt", ".jpg")] if d.is_dir() else []
+    fs = [f for f in sorted(d.glob("*")) if f.suffix in (".md", ".json", ".srt", ".jpg", ".txt")] if d.is_dir() else []
     if not fs:
         raise ValueError("Esta producción aún no tiene informe")
 

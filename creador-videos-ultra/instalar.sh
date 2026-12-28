@@ -29,7 +29,7 @@ if [ -n "${TERMUX_VERSION:-}" ] || [ -d /data/data/com.termux ]; then
   echo "==> Instalando paquetes de Termux"
   pkg install -y python ffmpeg espeak curl </dev/null
   # Voz natural sin conexión. Si tu repositorio no la ofrece, se usa eSpeak.
-  pkg install -y python-numpy onnxruntime </dev/null || echo "AVISO: sin voz natural; se usará la voz robótica."
+  pkg install -y python-numpy python-onnxruntime </dev/null || echo "AVISO: no se pudo instalar el motor de voz natural."
 else
   for x in python3 ffmpeg espeak-ng curl; do
     command -v "$x" >/dev/null || { echo "Falta $x. En Debian/Ubuntu: sudo apt install python3-venv ffmpeg espeak-ng curl"; exit 1; }
@@ -55,7 +55,7 @@ fi
 
 DATOS="$(entorno/bin/python -c 'from ultra import config; print(config.VOCES)')"
 mkdir -p "$DATOS"
-if entorno/bin/python -c 'import numpy, onnxruntime' 2>/dev/null; then
+if fallo="$(entorno/bin/python -c 'import numpy, onnxruntime' 2>&1)"; then
   if [ ! -s "$DATOS/$VOZ.onnx" ]; then
     echo "==> Descargando la voz natural $VOZ (63 MB, gratuita)"
     B="https://huggingface.co/rhasspy/piper-voices/resolve/main/$VOZ_RUTA/$VOZ.onnx"
@@ -63,6 +63,11 @@ if entorno/bin/python -c 'import numpy, onnxruntime' 2>/dev/null; then
     curl -fL --retry 3 -o "$DATOS/$VOZ.part" "$B"
     mv "$DATOS/$VOZ.part" "$DATOS/$VOZ.onnx"
   fi
+  echo "==> Voz natural lista"
+else
+  echo
+  echo "AVISO: la voz natural no funciona y se usará la robótica. Motivo:"
+  echo "$fallo" | tail -n 2
 fi
 echo
 echo "Listo. Para abrir el programa:  bash iniciar.sh"

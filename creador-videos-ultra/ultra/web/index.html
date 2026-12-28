@@ -94,7 +94,8 @@ async proyectos(x){
   return[`<h1>${arch?"Archivados":"Mis proyectos"}</h1>${l.map(p=>`<button class="item" data-ir="proyecto/${p.id}"><div><b>${h(p.titulo)}</b><span class="s">${p.duracion} s · ${hace(p.actualizado)}</span></div><span class="et ${p.estado?cls(p.estado):""}">${p.estado?EST[p.estado]:"Sin producir"}</span></button>`).join("")||`<p>${arch?"No hay proyectos archivados.":"Aún no hay proyectos. Empieza en «Nuevo»."}</p>`}
   <button class="ancho" style="margin-top:12px" data-ir="proyectos${arch?"":"/archivados"}">${arch?"Volver a mis proyectos":"Ver archivados"}</button>`]},
 async proyecto(id){
-  const [p,a,b]=await Promise.all([api("GET","proyectos/"+id),api("GET","ajustes"),api("GET","biblioteca")]);
+  const [p,a,b,sis]=await Promise.all([api("GET","proyectos/"+id),api("GET","ajustes"),api("GET","biblioteca"),api("GET","estado")]);
+  const robot=sis.voz_motivo&&["auto","espeak"].includes(a.voz_proveedor);
   const inf=p.informe,falta=new Set((inf?.faltan||[]).map(f=>f.escena)),viva=p.producciones.find(x=>x.en_cola);
   const paso=`<div class="caja"><b>${p.tiene_pack?"Cambiar el paquete creativo":"Consigue el paquete creativo"}</b>
    <ol class="pas"><li>Copia el encargo y pégalo en ChatGPT.</li><li>Copia su respuesta y pégala aquí, o importa el ZIP.</li><li>Sube las imágenes que haya creado.</li></ol>
@@ -107,19 +108,19 @@ async proyecto(id){
   ${p.tiene_pack?"":paso}
   ${inf?.errores.length?`<div class="caja"><b class="et mal">Hay que corregir el paquete</b>${inf.errores.map(e=>`<p>${h(e)}</p>`).join("")}</div>`:""}
   ${viva?filaProd({...viva,titulo:"Producción en marcha"}):p.tiene_pack&&!inf.errores.length?`<div class="caja">
-   ${falta.size?`<p>Faltan imágenes en ${falta.size} de ${inf.escenas} escenas. Súbelas abajo o activa el borrador.</p>`:""}
+   ${falta.size?`<p>Faltan imágenes en ${falta.size} de ${inf.escenas} escenas.</p><label for="img">Imágenes que faltan</label><select id="img"><option value="fotos">Buscar fotos reales gratis (Wikimedia)</option><option value="">Las subo yo</option></select><p class="s" style="margin-top:6px">Al buscar, se envían a Wikimedia unas pocas palabras de cada escena. Después puedes cambiar las que no encajen.</p>`:""}
    <div class="fila"><div><label for="cal">Calidad</label><select id="cal">${[["1080p","1080p (final)"],["720p","720p (más rápido)"],["borrador","540p (borrador)"]].map(([k,t])=>`<option value="${k}" ${k==a.calidad?"selected":""}>${t}</option>`).join("")}</select></div>
    <div><label for="mus">Música</label><select id="mus"><option value="">La del paquete</option><option value="ninguna">Sin música</option>${b.filter(x=>x.tipo=="audio").map(x=>`<option value="${h(x.nombre)}">${h(x.nombre)}</option>`).join("")}</select></div></div>
    <label class="chk"><input type="checkbox" id="f9" ${a.formatos.includes("9:16")?"checked":""}>Vertical 9:16</label>
    <label class="chk"><input type="checkbox" id="f16" ${a.formatos.includes("16:9")?"checked":""}>Horizontal 16:9</label>
    ${falta.size?`<label class="chk"><input type="checkbox" id="bor">Borrador: usar fondos de relleno</label>`:""}
-   <button class="pri ancho" style="margin-top:10px" data-a="producir" data-id="${id}">Iniciar producción</button></div>`:""}
+   ${robot?`<p class="et va" style="margin-top:10px">La voz sonará robótica: la voz natural no está lista. Cierra el programa y ejecuta «bash instalar.sh» en Termux.</p>`:""}<button class="pri ancho" style="margin-top:10px" data-a="producir" data-id="${id}">Iniciar producción</button></div>`:""}
   ${p.producciones.filter(x=>!x.en_cola).length?`<h2>Producciones</h2>${p.producciones.filter(x=>!x.en_cola).map(x=>filaProd({...x,titulo:hace(x.creado)})).join("")}`:""}
   ${p.escenas.length?`<h2>${p.escenas.length} ${p.escenas.length==1?"escena":"escenas"}</h2><button class="ancho" data-a="varias" data-id="${id}">Subir varias imágenes a la vez</button><p class="s" style="margin-top:6px">Se colocan por nombre (s01, s02…) o, si no coincide, en las escenas vacías por orden.</p>
   ${p.escenas.map(e=>{const f=e.archivos.asset||e.archivos.asset_vertical||e.archivos.asset_horizontal,ru=f&&`/api/proyectos/${id}/assets/${f.split("/").map(u).join("/")}`;
    return`<div class="esc">${f?/\.(png|jpe?g|webp)$/i.test(f)?`<img class="m" loading="lazy" alt="Imagen de la escena ${h(e.id)}" src="${ru}">`:`<div class="m" style="color:var(--s)">Clip</div>`:`<div class="m">Falta la imagen</div>`}
    <div><span class="s">${h(e.id)} · ${e.duration} s${e.on_screen_text?" · "+h(e.on_screen_text):""}</span><p>${h(e.narration)||"Sin narración"}</p>
-   <button data-a="una" data-id="${id}" data-e="${h(e.id)}">${f?"Cambiar":"Subir"}</button> ${e.visual_prompt?`<button data-a="prompt" data-t="${h(e.visual_prompt)}">Copiar prompt</button>`:""}</div></div>`}).join("")}`:""}
+   <button data-a="una" data-id="${id}" data-e="${h(e.id)}">${f?"Cambiar":"Subir"}</button> <button data-a="foto" data-id="${id}" data-e="${h(e.id)}">${f?"Otra foto":"Buscar foto"}</button> ${e.visual_prompt?`<button data-a="prompt" data-t="${h(e.visual_prompt)}">Copiar prompt</button>`:""}</div></div>`}).join("")}`:""}
   ${inf?.avisos.length?`<details><summary>${inf.avisos.length} avisos del paquete</summary><div class="s">${inf.avisos.map(x=>`<div>${h(x)}</div>`).join("")}</div></details>`:""}
   ${p.tiene_pack?`<details><summary>Cambiar el paquete creativo</summary>${paso}</details>`:""}
   <h2>Proyecto</h2><div class="fila"><button data-a="duplicar" data-id="${id}">Duplicar</button>${p.tiene_pack?`<a class="b" href="/api/proyectos/${id}/exportar" download>Exportar ZIP</a>`:""}${p.archivado?"":`<button data-a="archivar" data-id="${id}">Archivar</button>`}</div>`]},
@@ -143,7 +144,7 @@ async produccion(id){
     $("#res").innerHTML=R.videos?`${p.estado=="COMPLETED"?`<div class="vids">${Object.entries(R.videos).map(([k,v])=>{const s=`/api/producciones/${id}/archivo/${u(v.archivo)}`;return`<div><video controls playsinline preload="metadata" src="${s}"></video><a class="b pri ancho" href="${s}?descargar=true" download>Descargar ${k} · ${v.mb} MB</a></div>`}).join("")}</div>`:""}
      <h2>Informe de calidad</h2><p class="s">${R.duracion} s · ${h(R.calidad)} · voz ${h(R.voz)} · música ${h(R.musica)}${R.borrador?" · BORRADOR":""}</p>
      ${Object.entries(R.qc).map(([k,q])=>`<details ${q.ok?"":"open"}><summary>${k}: ${q.ok?"todas las pruebas superadas":"hay fallos"}</summary><table>${q.pruebas.map(t=>`<tr><td>${h(t.prueba)}</td><td class="et ${t.ok?"ok":"mal"}">${t.ok?"Correcto":"Fallo"}</td><td class="s">${h(t.detalle)}</td></tr>`).join("")}</table></details>`).join("")}
-     <a class="b ancho" style="margin-top:12px" href="/api/producciones/${id}/devolucion" download>Descargar informe para ChatGPT</a>`:""}
+     ${R.creditos?`<h2>Créditos de las fotos</h2><p class="s">Cópialos en la descripción del vídeo al publicarlo: la licencia de la mayoría lo exige.</p><button class="ancho" style="margin-top:8px" data-a="prompt" data-t="${h(R.creditos)}">Copiar créditos</button>`:""}<a class="b ancho" style="margin-top:12px" href="/api/producciones/${id}/devolucion" download>Descargar informe para ChatGPT</a>`:""}
     $("#log").innerHTML=p.eventos.map(e=>`<div class="${h(e.nivel)}">${new Date(e.t*1000).toLocaleTimeString("es")} ${h(e.texto)}</div>`).join("");
     return!p.en_cola}]},
 async biblioteca(){
@@ -161,7 +162,7 @@ async ajustes(){
   <label for="a5">Velocidad de la voz</label>${sel("a5",[[.85,"Lenta"],[1,"Normal"],[1.1,"Ágil"],[1.2,"Rápida"]],a.voz_velocidad)}
   <label class="chk"><input type="checkbox" id="a6" ${a.permitir_voz_online?"checked":""}>Permitir voces en línea (envía el texto del guion a Microsoft)</label>
   <button class="pri ancho" data-a="guardar">Guardar ajustes</button>
-  <h2>Estado del sistema</h2><table>${[["FFmpeg",e.ffmpeg||"no instalado"],["Funciones de FFmpeg",e.faltan.length?"faltan: "+e.faltan.join(", "):"completas"],["Memoria libre",`${e.ram_libre_mb??"?"} de ${e.ram_mb??"?"} MB`],["Espacio libre",`${e.disco_libre_gb} de ${e.disco_total_gb} GB`],["Procesador",e.nucleos+" núcleos"],["Voz natural sin conexión",V.piper.disponible?"lista":"no instalada"],["Conexión con ChatGPT","manual (copiar y pegar)"],["Datos",e.datos],["Versión",e.version]].map(([k,v])=>`<tr><td>${k}</td><td class="s">${h(v)}</td></tr>`).join("")}</table>`]}};
+  <h2>Estado del sistema</h2><table>${[["FFmpeg",e.ffmpeg||"no instalado"],["Funciones de FFmpeg",e.faltan.length?"faltan: "+e.faltan.join(", "):"completas"],["Memoria libre",`${e.ram_libre_mb??"?"} de ${e.ram_mb??"?"} MB`],["Espacio libre",`${e.disco_libre_gb} de ${e.disco_total_gb} GB`],["Procesador",e.nucleos+" núcleos"],["Voz natural sin conexión",V.piper.disponible?"lista":"no lista ("+e.voz_motivo+")"],["Conexión con ChatGPT","manual (copiar y pegar)"],["Datos",e.datos],["Versión",e.version]].map(([k,v])=>`<tr><td>${k}</td><td class="s">${h(v)}</td></tr>`).join("")}</table>`]}};
 
 function filaProd(p){return`<button class="item" data-ir="produccion/${p.id}"><div><b>${h(p.titulo)}</b><span class="s">${h(p.en_cola?p.detalle:hace(p.terminado||p.actualizado))}</span></div><span class="et ${cls(p.estado,p.espera)}">${nomEst(p)}${p.en_cola?" "+Math.round(p.progreso*100)+" %":""}</span></button>`}
 async function copiar(t,caja){try{await navigator.clipboard.writeText(t);msg("Copiado")}catch(e){if(caja){caja.hidden=false;caja.value=t;caja.select();msg("Mantén pulsado el texto y cópialo")}else msg("El navegador no permite copiar",1)}}
@@ -186,9 +187,10 @@ async varias(b){
   let sin=0;for(const f of resto){const e=libres.shift();e?plan.push([f,e,"asset"]):sin++}
   let n=0;for(const[f,e,c]of plan){msg(`Subiendo ${++n} de ${plan.length}…`);await subir(id,f,e,c)}
   msg(`${plan.length} ${plan.length==1?"archivo colocado":"archivos colocados"}${sin?`; ${sin} sin escena libre`:""}`);pintar()},
+async foto(b){msg("Buscando una foto…");const f=await api("POST",`proyectos/${b.dataset.id}/escenas/${u(b.dataset.e)}/foto`);msg("Foto de "+f.autor);const y=scrollY;await pintar();scrollTo(0,y)},
 async prompt(b){await copiar(b.dataset.t)},
 async producir(b){const f=[];if($("#f9").checked)f.push("9:16");if($("#f16").checked)f.push("16:9");
-  const x=await api("POST",`proyectos/${b.dataset.id}/producir`,{calidad:$("#cal").value,formatos:f,musica:$("#mus").value||null,borrador:!!$("#bor")?.checked});ir("produccion/"+x.id)},
+  const x=await api("POST",`proyectos/${b.dataset.id}/producir`,{calidad:$("#cal").value,formatos:f,musica:$("#mus").value||null,imagenes:$("#img")?.value||null,borrador:!!$("#bor")?.checked});ir("produccion/"+x.id)},
 async reanudar(b){const a=await api("GET","producciones/"+location.hash.split("/")[1]);const x=await api("POST",`proyectos/${b.dataset.id}/producir`,a.opciones);ir("produccion/"+x.id);pintar()},
 async detener(b){await api("POST",`producciones/${b.dataset.id}/detener`);msg("Detenida. Lo ya hecho se conserva.");pintar()},
 async duplicar(b){const p=await api("POST",`proyectos/${b.dataset.id}/duplicar`);msg("Copia creada");ir("proyecto/"+p.id)},

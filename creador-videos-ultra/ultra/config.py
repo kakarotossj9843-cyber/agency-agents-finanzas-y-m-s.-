@@ -29,6 +29,7 @@ MAX_TAREAS = max(1, int(os.environ.get("ULTRA_MAX_TAREAS", "1")))
 CF_CUENTA = os.environ.get("ULTRA_CF_CUENTA", "").strip().lower()
 CF_TOKEN = os.environ.get("ULTRA_CF_TOKEN", "").strip()
 ELEVEN_CLAVE = os.environ.get("ULTRA_ELEVEN_CLAVE", "").strip()
+HF_TOKEN = os.environ.get("ULTRA_HF_TOKEN", "").strip()
 GEMINI_CLAVE = os.environ.get("ULTRA_GEMINI_CLAVE", "").strip()
 GEMINI_TOPE = float(os.environ.get("ULTRA_GEMINI_TOPE", "5"))  # dólares al mes
 HILOS = int(os.environ.get("ULTRA_HILOS", "0"))  # 0 = automático

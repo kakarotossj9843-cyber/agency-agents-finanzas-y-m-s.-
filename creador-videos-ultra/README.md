@@ -59,7 +59,23 @@ Pulsa **Animar las fotos en 3D** en el proyecto, o **Animar esta foto** en una e
 está lejos en tu imagen y mueve la cámara dentro de ella. Sirve cualquier foto o dibujo y la imagen no se cambia por otra.
 **Quitar animación** devuelve la foto original.
 
-Se mueve la cámara, no el sujeto: un pato no nadará. Para eso, en «Clips con Google Flow» pulsa **Guardar la imagen**, añádela en
+Se mueve la cámara, no el sujeto: un pato no nadará. Para eso hay dos caminos.
+
+### Mover al sujeto gratis (Hugging Face)
+
+1. Crea una cuenta gratuita en <https://huggingface.co/join> y confirma tu correo. No actives el plan PRO.
+2. Abre <https://huggingface.co/settings/tokens>, pulsa **Create new token**, elige el tipo **Read** y copia la clave.
+3. En Termux: `bash conectar_huggingface.sh`. Pega la clave y vuelve a abrir el programa con `bash iniciar.sh`.
+4. Pulsa **Mover al sujeto con IA** en una escena o en todo el proyecto.
+
+Usa LTX-2.5 en un servidor público y gratuito y, si falla, Wan 2.2. Tu cuenta incluye unos 5 minutos de cálculo cada 24 horas,
+que dan para unos 5 clips de hasta 5 segundos; al agotarse da un aviso y no cobra. Los clips salen a 576p y el montaje los
+amplía. La licencia de LTX permite uso comercial a quien ingrese menos de 10 millones de dólares al año. Se envían la foto recortada y su descripción: no lo uses con fotos privadas. El servicio es de terceros y puede tener
+cola o dejar de funcionar.
+
+### Mover al sujeto con Google Flow
+
+Da mejor calidad y gasta tus créditos de Flow. En «Clips con Google Flow» pulsa **Guardar la imagen**, añádela en
 Flow como primer fotograma, pega el texto copiado y sube el clip que te dé.
 
 **Escenario 3D** es otra cosa: sustituye la imagen por un mundo ya hecho. Hay nueve: mar con barco, fondo del mar, globo
@@ -77,6 +93,7 @@ memoria, usa 720p.
 | Fotos de Wikimedia Commons (opcional) | Gratis, con licencia libre | Sí, unas pocas palabras de búsqueda por escena |
 | Imágenes con IA de Cloudflare (opcional) | Gratis hasta la cuota diaria, con cuenta propia | Sí, la descripción visual de cada escena |
 | Animación 3D de fotos (Depth Anything V2 Small, Apache 2.0) y escenarios 3D (Three.js) | Gratis, las dibuja el propio teléfono | No |
+| Movimiento con IA en Hugging Face (opcional) | Gratis hasta la cuota diaria, con cuenta propia | Sí, la foto recortada y la descripción de cada escena elegida |
 | Clips con IA de Google (opcional) | **De pago**: por segundo de vídeo, con permiso y tope mensual | Sí, la descripción visual de las escenas elegidas |
 | Voz ElevenLabs (opcional) | **De pago**: gasta créditos de tu cuenta | Sí, la narración |
 | Voz Edge (opcional, desactivada) | Gratis, servicio no oficial | Sí, el texto del guion va a Microsoft |

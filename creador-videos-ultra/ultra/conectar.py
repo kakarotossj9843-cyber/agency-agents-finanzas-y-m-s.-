@@ -4,7 +4,7 @@ import os
 import re
 import sys
 
-from . import clips, config, eleven, ff, ia
+from . import clips, config, eleven, ff, ia, mover
 
 
 def guardar(valores):
@@ -36,6 +36,14 @@ def cloudflare():
     print("\nListo: Cloudflare conectado. La clave se queda en este dispositivo.")
 
 
+def huggingface():
+    print("Conectar Hugging Face (mover al sujeto de tus fotos, cuenta gratuita)\n")
+    config.HF_TOKEN = _clave("Hugging Face")
+    mover.verificar()
+    guardar({"ULTRA_HF_TOKEN": config.HF_TOKEN})
+    print("\nListo: Hugging Face conectado. La clave se queda en este dispositivo.")
+
+
 def elevenlabs():
     print("Conectar ElevenLabs. ATENCIÓN: esta voz gasta créditos de tu cuenta, más o menos uno por letra.\n")
     config.ELEVEN_CLAVE = _clave("ElevenLabs")
@@ -58,6 +66,6 @@ def google():
 
 if __name__ == "__main__":
     try:
-        {"cloudflare": cloudflare, "elevenlabs": elevenlabs, "google": google}[sys.argv[1]]()
-    except (clips.ErrorClip, ia.ErrorIA, eleven.ErrorEleven) as e:
+        {"cloudflare": cloudflare, "elevenlabs": elevenlabs, "google": google, "huggingface": huggingface}[sys.argv[1]]()
+    except (clips.ErrorClip, ia.ErrorIA, eleven.ErrorEleven, mover.ErrorMover) as e:
         raise SystemExit(f"ERROR: no se ha guardado nada. {e}") from None

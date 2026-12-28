@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
-from . import __version__, clips, config, db, eleven, ff, ia, imagenes, pack, profundidad, proyectos, tresd, voz
+from . import __version__, clips, config, db, eleven, ff, ia, imagenes, mover, pack, profundidad, proyectos, tresd, voz
 from .orquestador import Orquestador
 
 LOCALES = {"127.0.0.1", "localhost", "::1", "[::1]"}
@@ -70,7 +70,7 @@ def _error(codigo):
 
 app.add_exception_handler(proyectos.NoExiste, _error(404))
 app.add_exception_handler(proyectos.Ocupado, _error(409))
-for _c in (clips.ErrorClip, eleven.ErrorEleven, ia.ErrorIA, imagenes.SinRed, pack.ErrorPack, profundidad.ErrorFoto, voz.ErrorVoz, ff.ErrorFF, ValueError):
+for _c in (clips.ErrorClip, eleven.ErrorEleven, ia.ErrorIA, imagenes.SinRed, mover.ErrorMover, pack.ErrorPack, profundidad.ErrorFoto, voz.ErrorVoz, ff.ErrorFF, ValueError):
     app.add_exception_handler(_c, _error(400))
 
 
@@ -148,7 +148,7 @@ def estado():
             "ram_libre_mb": mem.get("MemAvailable"), "disco_libre_gb": round(d.free / 1e9, 1),
             "disco_total_gb": round(d.total / 1e9, 1), "nucleos": os.cpu_count(), "datos": str(config.HOME),
             "tareas_max": config.MAX_TAREAS, "voces": voz.proveedores(db.ajustes()),
-            "ia": ia.conectada(), "clips": {"conectada": clips.conectada(), "gastado_mes": clips.gastado_mes(),
+            "ia": ia.conectada(), "mover": mover.conectada(), "clips": {"conectada": clips.conectada(), "gastado_mes": clips.gastado_mes(),
                                             "tope": config.GEMINI_TOPE}, "voz_motivo": voz.motivo_robotica(), "puente_chatgpt": "manual"}
 
 
@@ -321,6 +321,24 @@ def foto_3d(pid: str, escena: str, lado: str, que: str):
     """La foto original de una escena o su mapa de profundidad."""
     proyectos.obtener(pid)
     return FileResponse(tresd.archivo_foto(pid, escena, lado, que, ff.Ejecutor()), headers={"Cache-Control": "no-cache"})
+
+
+@app.post("/api/proyectos/{pid}/mover")
+def mover_fotos(pid: str, d: dict = Body(...)):
+    """Crea gratis clips en los que se mueve el sujeto: de una escena o de todas las que tienen foto."""
+    proyectos.obtener(pid)
+    return mover.iniciar(pid, _limpiar_opciones({"formatos": d.get("formatos")})["formatos"], d.get("escena") or None)
+
+
+@app.get("/api/proyectos/{pid}/mover")
+def estado_mover(pid: str):
+    return mover.estado(pid)
+
+
+@app.post("/api/proyectos/{pid}/mover/detener")
+def detener_mover(pid: str):
+    mover.detener(pid)
+    return {"ok": True}
 
 
 @app.post("/api/proyectos/{pid}/3d/cuadros")

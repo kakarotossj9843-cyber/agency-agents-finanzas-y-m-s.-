@@ -98,7 +98,7 @@ async proyectos(x){
   return[`<h1>${arch?"Archivados":"Mis proyectos"}</h1>${l.map(p=>`<button class="item" data-ir="proyecto/${p.id}"><div><b>${h(p.titulo)}</b><span class="s">${p.duracion} s · ${hace(p.actualizado)}</span></div><span class="et ${p.estado?cls(p.estado):""}">${p.estado?EST[p.estado]:"Sin producir"}</span></button>`).join("")||`<p>${arch?"No hay proyectos archivados.":"Aún no hay proyectos. Empieza en «Nuevo»."}</p>`}
   <button class="ancho" style="margin-top:12px" data-ir="proyectos${arch?"":"/archivados"}">${arch?"Volver a mis proyectos":"Ver archivados"}</button>`]},
 async proyecto(id){
-  const [p,a,b,sis]=await Promise.all([api("GET","proyectos/"+id),api("GET","ajustes"),api("GET","biblioteca"),api("GET","estado")]);
+  const [p,a,b,sis]=await Promise.all([api("GET","proyectos/"+id),api("GET","ajustes"),api("GET","biblioteca"),api("GET","estado")]);SIS=sis;
   const robot=sis.voz_motivo&&["auto","espeak"].includes(a.voz_proveedor);
   const gasto=a.voz_proveedor=="elevenlabs"?p.escenas.reduce((s,e)=>s+e.narration.length,0):0;
   const inf=p.informe,falta=new Set((inf?.faltan||[]).map(f=>f.escena)),viva=p.producciones.find(x=>x.en_cola);
@@ -127,11 +127,11 @@ async proyecto(id){
    ${robot?`<p class="et va" style="margin-top:10px">La voz sonará robótica: la voz natural no está lista. Cierra el programa y ejecuta «bash instalar.sh» en Termux.</p>`:""}${gasto?`<p class="et va" style="margin-top:10px">Voz ElevenLabs: puede gastar hasta ${gasto} créditos de tu cuenta. Lo ya locutado no se vuelve a cobrar.</p>`:""}<button class="pri ancho" style="margin-top:10px" data-a="producir" data-id="${id}" data-g="${gasto}">Iniciar producción</button></div>`:""}
   ${p.escenas.length&&!viva?'<div class="caja" id="flu"></div>':""}
   ${p.producciones.filter(x=>!x.en_cola).length?`<h2>Producciones</h2>${p.producciones.filter(x=>!x.en_cola).map(x=>filaProd({...x,titulo:hace(x.creado)})).join("")}`:""}
-  ${p.escenas.length?`<h2>${p.escenas.length} ${p.escenas.length==1?"escena":"escenas"}</h2><button class="ancho" data-a="varias" data-id="${id}">Subir varias imágenes a la vez</button><p class="s" style="margin-top:6px">Se colocan por nombre (s01, s02…) o, si no coincide, en las escenas vacías por orden.</p>${quietas?`<button class="pri ancho" style="margin-top:12px" data-a="animar" data-id="${id}">Animar ${quietas==1?"la foto":`las ${quietas} fotos`} en 3D</button><p class="s" style="margin-top:6px">La cámara se mueve dentro de tu propia imagen, con profundidad. Es gratis y no sale del teléfono. Para que el sujeto se mueva de verdad, llévala a Flow.</p>`:""}
+  ${p.escenas.length?`<h2>${p.escenas.length} ${p.escenas.length==1?"escena":"escenas"}</h2><button class="ancho" data-a="varias" data-id="${id}">Subir varias imágenes a la vez</button><p class="s" style="margin-top:6px">Se colocan por nombre (s01, s02…) o, si no coincide, en las escenas vacías por orden.</p>${quietas?`<button class="pri ancho" style="margin-top:12px" data-a="animar" data-id="${id}">Animar ${quietas==1?"la foto":`las ${quietas} fotos`} en 3D</button><p class="s" style="margin-top:6px">La cámara se mueve dentro de tu propia imagen, con profundidad. Es gratis y no sale del teléfono.</p><button class="ancho" style="margin-top:10px" data-a="mover" data-id="${id}">Mover al sujeto con IA (gratis)</button><p class="s" style="margin-top:6px">El pato nada, la persona camina. Envía las fotos a Hugging Face, con tu cuenta gratuita: unos 5 clips al día.</p>`:""}
   ${p.escenas.map(e=>{const f=e.archivos.asset_vertical||e.archivos.asset_horizontal||e.archivos.asset,ru=f&&`/api/proyectos/${id}/assets/${f.split("/").map(u).join("/")}`;
    return`<div class="esc">${f?/\.(png|jpe?g|webp)$/i.test(f)?`<img class="m" loading="lazy" alt="Imagen de la escena ${h(e.id)}" src="${ru}">`:`<video class="m" muted playsinline preload="metadata" aria-label="Clip de la escena ${h(e.id)}" src="${ru}#t=0.5"></video>`:`<div class="m">Falta la imagen</div>`}
    <div><span class="s">${h(e.id)} · ${e.duration} s${e.on_screen_text?" · "+h(e.on_screen_text):""}</span><p>${h(e.narration)||"Sin narración"}</p>
-   <button data-a="una" data-id="${id}" data-e="${h(e.id)}">${f?"Cambiar":"Subir"}</button> <button data-a="foto" data-id="${id}" data-e="${h(e.id)}">${f?"Otra foto":"Buscar foto"}</button> ${e.foto.vertical||e.foto.horizontal?`<button data-a="animar" data-id="${id}" data-e="${h(e.id)}">Animar esta foto</button> `:""}${Object.values(e.foto).includes("animada")?`<button data-a="quieta" data-id="${id}" data-e="${h(e.id)}">Quitar animación</button> `:""}${sis.ia?`<button data-a="foto" data-f="ia" data-id="${id}" data-e="${h(e.id)}">Crear con IA</button> `:""}<button data-a="tres" data-id="${id}" data-e="${h(e.id)}" data-m="${e.mundo}">Escenario 3D</button> ${sis.clips.conectada?`<button data-a="clip" data-id="${id}" data-e="${h(e.id)}" data-s="${e.clip_s}">Clip con IA (de pago)</button> `:""}<button data-a="prompt" data-t="${h(e.prompt_video)}">Prompt de vídeo</button> ${e.visual_prompt?`<button data-a="prompt" data-t="${h(e.visual_prompt)}">Prompt de imagen</button>`:""}</div></div>`}).join("")}`:""}
+   <button data-a="una" data-id="${id}" data-e="${h(e.id)}">${f?"Cambiar":"Subir"}</button> <button data-a="foto" data-id="${id}" data-e="${h(e.id)}">${f?"Otra foto":"Buscar foto"}</button> ${e.foto.vertical||e.foto.horizontal?`<button data-a="animar" data-id="${id}" data-e="${h(e.id)}">Animar esta foto</button> <button data-a="mover" data-id="${id}" data-e="${h(e.id)}">Mover al sujeto con IA</button> `:""}${Object.values(e.foto).includes("animada")?`<button data-a="quieta" data-id="${id}" data-e="${h(e.id)}">Quitar animación</button> `:""}${sis.ia?`<button data-a="foto" data-f="ia" data-id="${id}" data-e="${h(e.id)}">Crear con IA</button> `:""}<button data-a="tres" data-id="${id}" data-e="${h(e.id)}" data-m="${e.mundo}">Escenario 3D</button> ${sis.clips.conectada?`<button data-a="clip" data-id="${id}" data-e="${h(e.id)}" data-s="${e.clip_s}">Clip con IA (de pago)</button> `:""}<button data-a="prompt" data-t="${h(e.prompt_video)}">Prompt de vídeo</button> ${e.visual_prompt?`<button data-a="prompt" data-t="${h(e.visual_prompt)}">Prompt de imagen</button>`:""}</div></div>`}).join("")}`:""}
   ${inf?.avisos.length?`<details><summary>${inf.avisos.length} avisos del paquete</summary><div class="s">${inf.avisos.map(x=>`<div>${h(x)}</div>`).join("")}</div></details>`:""}
   ${p.tiene_pack?`<details><summary>Cambiar el paquete creativo</summary>${paso}</details>`:""}
   <h2>Proyecto</h2><div class="fila"><button data-a="duplicar" data-id="${id}">Duplicar</button>${p.tiene_pack?`<a class="b" href="/api/proyectos/${id}/exportar" download>Exportar ZIP</a>`:""}${p.archivado?"":`<button data-a="archivar" data-id="${id}">Archivar</button>`}</div>`,async()=>{
@@ -184,7 +184,7 @@ const MEDIOS="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/we
 
 const MUNDOS={oceano:"Mar con barco",fondo_marino:"Fondo del mar",globo:"Globo terráqueo",montanas:"Montañas",ciudad:"Ciudad",desierto:"Desierto",playa:"Playa con palmeras",espacio:"Espacio",particulas:"Partículas abstractas"};
 /* Asistente de Google Flow: Google no ofrece conexión, así que el usuario copia cada texto y sube cada clip. */
-let FLU=null,salto=0;
+let FLU=null,salto=0,SIS={};
 const CAL={};  // calidad elegida en cada proyecto: se conserva al repintar
 const esClip=f=>f&&/\.(mp4|mov|webm|mkv|m4v)$/i.test(f)&&!/_3d(foto)?\d+_/.test(f);
 function flujo(p){
@@ -220,6 +220,17 @@ async function precios(id){
 const usd=x=>x.toFixed(2).replace(".",",")+" $";
 const permiso=(x,q)=>confirm(`Google cobrará hasta ${usd(x)} a tu cuenta por ${q}. Es de pago y no se puede deshacer. ¿Autorizas este gasto?`);
 const pagar=b=>!+b.dataset.g||confirm(`La voz ElevenLabs puede gastar hasta ${b.dataset.g} créditos de tu cuenta. ¿Continuar?`);
+/* Clips gratis de Hugging Face: los crea el programa en segundo plano y aquí solo se muestra cómo va. */
+async function seguirMover(id){
+  const D=$("#tres"),X=t=>$("#t3").textContent=t;let e,fin=0;
+  $("#t3x").onclick=()=>{fin=1;X("Deteniendo…");api("POST",`proyectos/${id}/mover/detener`).catch(()=>{})};D.oncancel=x=>x.preventDefault();
+  $("#t3c").innerHTML="";D.showModal();
+  try{for(;;){e=await api("GET",`proyectos/${id}/mover`);if(!e.activo)break;
+    if(!fin)X(`Moviendo la escena ${e.escena} (${e.actual} de ${e.total}). Suele tardar uno o dos minutos, más si hay cola.`);
+    $("#t3b").style.width=100*(e.actual-1)/e.total+"%";await new Promise(r=>setTimeout(r,2000))}}
+  finally{$("#t3b").style.width=0;D.close()}
+  const y=scrollY;await pintar();scrollTo(0,y);if(e.error)throw Error(e.error);msg(`${e.hechos} ${e.hechos==1?"clip creado":"clips creados"}`)}
+
 /* Dibuja los clips 3D aquí mismo y los envía al programa. Lo terminado se conserva si se detiene. */
 async function dibujar(id,op){
   if(op.calidad)CAL[id]=op.calidad;
@@ -267,6 +278,10 @@ async animar(b){
   const f=[];if($("#f9")?.checked??1)f.push("9:16");if($("#f16")?.checked??1)f.push("16:9");if(!f.length)throw Error("Elige al menos un formato");
   const g=$('[data-a="producir"]');if(g&&!pagar(g))return;
   const y=scrollY;try{await dibujar(b.dataset.id,{foto:1,formatos:f,...(b.dataset.e?{escena:b.dataset.e}:{}),...($("#cal")?{calidad:$("#cal").value}:{})});msg("Listo: tu imagen ya se mueve")}finally{await pintar();scrollTo(0,y)}},
+async mover(b){
+  if(!SIS.mover)throw Error("Para que el sujeto se mueva gratis, conecta una cuenta gratuita de Hugging Face: cierra el programa y ejecuta «bash conectar_huggingface.sh» en Termux. Los pasos están en el README.");
+  const f=[];if($("#f9")?.checked??1)f.push("9:16");if($("#f16")?.checked??1)f.push("16:9");if(!f.length)throw Error("Elige al menos un formato");
+  await api("POST",`proyectos/${b.dataset.id}/mover`,{formatos:f,...(b.dataset.e?{escena:b.dataset.e}:{})});await seguirMover(b.dataset.id)},
 async quieta(b){await api("POST",`proyectos/${b.dataset.id}/3d/quitar`,{escena:b.dataset.e});msg("Vuelve a ser la foto original");const y=scrollY;await pintar();scrollTo(0,y)},
 async crear(){const p=await api("POST","proyectos",{tema:$("#tema").value,duracion:+$("#dur").value});ir("proyecto/"+p.id)},
 async ejemplo(){const p=await api("POST","ejemplo");ir("proyecto/"+p.id)},

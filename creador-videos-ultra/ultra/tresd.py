@@ -122,6 +122,21 @@ def foto_de(base, e, formato):
     return None, False
 
 
+def formato_foto(foto, formato):
+    """Una foto alta en un vídeo ancho se anima en vertical: el montaje le pone el fondo desenfocado."""
+    v = ff.sondear(foto)["video"]
+    return "9:16" if formato == "16:9" and v["h"] > v["w"] * 1.2 else formato
+
+
+def colocar(base, escena, nombre, lados):
+    """Pone un clip hecho con la foto de la escena y recuerda la foto original para poder volver a ella."""
+    e = next(x for x in pack.cargar(base)["escenas"] if x["id"] == escena)
+    raiz, clip, previas = (base / "assets").resolve(), f"assets/{nombre}", pack._dicc(e.get("foto3d"))
+    fotos = {v[0]: foto_de(base, e, f)[0] for f, v in config.FORMATOS.items() if v[0] in lados}
+    pack.fijar(base, escena, {**{f"asset_{x}": clip for x in lados}, "foto3d": {**previas, **{
+        x: {"clip": clip, "foto": f"assets/{f.relative_to(raiz)}"} for x, f in fotos.items() if f}}})
+
+
 def plan_fotos(pid, calidad, formatos, ej, escena=None):
     """Clips que mueven la cámara dentro de cada foto. Con `escena` se rehace aunque ya estuviera animada."""
     proyectos.libre(pid)
@@ -139,10 +154,7 @@ def plan_fotos(pid, calidad, formatos, ej, escena=None):
             foto, hecha = foto_de(base, e, f)
             if foto is None or hecha and not escena:
                 continue
-            v = ff.sondear(foto, ej=ej)["video"]
-            # una foto alta en un vídeo ancho se dibuja en vertical y el montaje le pone el fondo desenfocado
-            alta = f == "16:9" and v["h"] > v["w"] * 1.2
-            grupos.setdefault((foto, "9:16" if alta else f), []).append(config.FORMATOS[f][0])
+            grupos.setdefault((foto, formato_foto(foto, f)), []).append(config.FORMATOS[f][0])
         pendientes += [(i, e, foto, f, lados) for (foto, f), lados in grupos.items()]
     if not pendientes:
         if escena:
@@ -225,14 +237,10 @@ def cerrar(pid, escena, lado, total, fps, ej, foto=False, tambien=()):
     if abs(ff.sondear(sal)["duracion"] - total / fps) > 0.6 / fps:
         sal.unlink()
         raise ValueError("El clip 3D salió incompleto; vuelve a dibujar la escena")
-    lados, extra = {lado, *(x for x in tambien if x in ("vertical", "horizontal"))}, {}
     if foto:
-        e = next(x for x in pack.cargar(base)["escenas"] if x["id"] == escena)
-        original = {v[0]: foto_de(base, e, f)[0] for f, v in config.FORMATOS.items()}
-        extra["foto3d"] = {**pack._dicc(e.get("foto3d")), **{
-            x: {"clip": f"assets/{sal.name}", "foto": f"assets/{original[x].relative_to((base / 'assets').resolve())}"}
-            for x in lados if original[x]}}
-    pack.fijar(base, escena, {**{f"asset_{x}": f"assets/{sal.name}" for x in lados}, **extra})
+        colocar(base, escena, sal.name, {lado, *(x for x in tambien if x in ("vertical", "horizontal"))})
+    else:
+        pack.asignar_varios(base, escena, {f"asset_{lado}": sal.name})
     _recibidos.pop(tmp, None)
     tmp.unlink(missing_ok=True)
     proyectos.tocar(pid)

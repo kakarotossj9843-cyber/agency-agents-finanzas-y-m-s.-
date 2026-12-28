@@ -396,7 +396,7 @@ def exportar_zip(base, salida):
 
 def encargo(tema, duracion, titulo=""):
     """Texto listo para pegar en ChatGPT. Es el único «puente» que existe hoy: lo copia el usuario."""
-    n = max(5, round(duracion / 7))
+    n = max(5, round(duracion / 5.5))
     ejemplo = {
         "project": {"pack_version": VERSION, "title": titulo or tema, "topic": tema, "language": "es",
                     "duration_s": duracion, "formats": ["9:16", "16:9"]},
@@ -429,6 +429,10 @@ Responde con UN SOLO bloque de código JSON con esta estructura exacta (los valo
 
 Reglas:
 - "narration" es el texto literal que se locuta. Escribe las siglas y cifras como deban leerse.
+- La primera frase es el gancho: el dato o la imagen más fuerte, sin saludo ni «en este vídeo». Da datos concretos y \
+deja una pregunta abierta que se resuelva más adelante. Termina sin despedidas largas.
+- Frases de 8 a 15 palabras, una idea en cada una, con palabras de uso común: se entienden mejor en un móvil.
+- Cambia de imagen cada 4 a 7 segundos y alterna planos generales, medios y de detalle.
 - La suma de "duration" debe dar {duracion}. Calcula 2,3 palabras por segundo.
 - "search_query": dos o tres búsquedas en inglés separadas por | para encontrar una foto real en Wikimedia Commons, de \
 la más concreta a la más general. Máximo 3 palabras cada una: lugares y objetos, nunca estilo ni emociones.

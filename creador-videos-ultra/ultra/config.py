@@ -30,6 +30,7 @@ CF_CUENTA = os.environ.get("ULTRA_CF_CUENTA", "").strip().lower()
 CF_TOKEN = os.environ.get("ULTRA_CF_TOKEN", "").strip()
 ELEVEN_CLAVE = os.environ.get("ULTRA_ELEVEN_CLAVE", "").strip()
 HILOS = int(os.environ.get("ULTRA_HILOS", "0"))  # 0 = automático
+ESCENAS_A_LA_VEZ = int(os.environ.get("ULTRA_ESCENAS_A_LA_VEZ", "0"))  # 0 = automático
 
 PROYECTOS = HOME / "proyectos"
 BIBLIOTECA = HOME / "biblioteca"

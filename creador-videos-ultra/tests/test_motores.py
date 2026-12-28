@@ -1,3 +1,4 @@
+import json
 import re
 
 import pytest
@@ -104,3 +105,28 @@ def test_rotulo_no_inyecta_etiquetas():
 def test_espeak_no_pierde_la_ultima_letra():
     out, _ = EJ.correr([voz._espeak(), "-q", "--ipa", "--stdin", "-v", "es-419"], entrada=b"avisar" + voz.SALTO)
     assert out.decode().strip().endswith("ɾ")
+
+
+def test_kokoro_fonemas_y_limites(monkeypatch, tmp_path):
+    np = pytest.importorskip("numpy")
+    d = tmp_path / "kokoro"
+    d.mkdir()
+    simbolos = " .,?ˈˌabeiklmnopstuɾðβɣʧIAW"
+    (d / "tokenizer.json").write_text(json.dumps({"model": {"vocab": {c: i + 1 for i, c in enumerate(simbolos)}}}))
+    np.zeros((510, 1, 256), np.float32).tofile(d / "ef_dora.bin")
+    (d / "model_quantized.onnx").write_bytes(b"x")
+    monkeypatch.setattr(config, "VOCES", tmp_path)
+    llamadas = []
+
+    class Sesion:
+        def run(self, _, e):
+            llamadas.append(e["input_ids"][0].tolist())
+            return [np.ones((1, 2400), np.float32)]
+
+    monkeypatch.setattr(voz, "_sesion", lambda r: Sesion())
+    assert voz.voces_kokoro() == ["Dora (mujer)"]
+    voz._kokoro("Hay seis coches.", "Dora (mujer)", 1.0, tmp_path / "a.wav", EJ)
+    ids = llamadas.pop()
+    assert ids[0] == ids[-1] == 0 and {simbolos.index(c) + 1 for c in "IAʧ."} <= set(ids)
+    voz._kokoro("la casa de mi tía, " * 60, "Dora (mujer)", 1.0, tmp_path / "b.wav", EJ)
+    assert len(llamadas) > 1 and max(map(len, llamadas)) <= 512

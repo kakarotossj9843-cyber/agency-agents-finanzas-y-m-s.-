@@ -3,9 +3,9 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VOZ="${ULTRA_VOZ:-es_MX-claude-high}"
-VOZ_RUTA="es/es_MX/claude/high"
-[ "$VOZ" = "es_MX-ald-medium" ] && VOZ_RUTA="es/es_MX/ald/medium"
+# Kokoro-82M (Apache 2.0): la voz sin conexión que mejor se entiende de las comparadas. Versión fijada.
+KOKORO="https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231"
+KOKORO_SHA=fbae9257e1e05ffc727e951ef9b9c98418e6d79f1c9b6b13bd59f5c9028a1478
 
 if [ -n "${TERMUX_VERSION:-}" ] || [ -d /data/data/com.termux ]; then
   # Termux no admite mezclar paquetes viejos y nuevos: FFmpeg no arranca si sus bibliotecas van atrasadas.
@@ -54,16 +54,19 @@ if [ -z "${TERMUX_VERSION:-}" ] && [ ! -d /data/data/com.termux ]; then
 fi
 
 DATOS="$(entorno/bin/python -c 'from ultra import config; print(config.VOCES)')"
-mkdir -p "$DATOS"
+mkdir -p "$DATOS/kokoro"
+baja() { [ -s "$DATOS/kokoro/${1##*/}" ] || { curl -fL --retry 3 -o "$DATOS/kokoro/parte" "$KOKORO/$1" && mv "$DATOS/kokoro/parte" "$DATOS/kokoro/${1##*/}"; }; }
 if fallo="$(entorno/bin/python -c 'import numpy, onnxruntime' 2>&1)"; then
-  if [ ! -s "$DATOS/$VOZ.onnx" ]; then
-    echo "==> Descargando la voz natural $VOZ (63 MB, gratuita)"
-    B="https://huggingface.co/rhasspy/piper-voices/resolve/main/$VOZ_RUTA/$VOZ.onnx"
-    curl -fL --retry 3 -o "$DATOS/$VOZ.onnx.json" "$B.json"
-    curl -fL --retry 3 -o "$DATOS/$VOZ.part" "$B"
-    mv "$DATOS/$VOZ.part" "$DATOS/$VOZ.onnx"
+  M="$DATOS/kokoro/model_quantized.onnx"
+  [ -s "$M" ] || echo "==> Descargando la voz natural Kokoro (93 MB, gratuita)"
+  if baja tokenizer.json && baja voices/ef_dora.bin && baja voices/em_alex.bin && baja onnx/model_quantized.onnx &&
+    echo "$KOKORO_SHA  $M" | sha256sum -c --status; then
+    echo "==> Voz natural lista (Kokoro)"
+  else
+    rm -f "$M"
+    echo "AVISO: no se pudo descargar la voz Kokoro. Repite «bash instalar.sh» con buena conexión."
+    if ls "$DATOS"/*.onnx >/dev/null 2>&1; then echo "Mientras tanto se usará la voz natural anterior."; fi
   fi
-  echo "==> Voz natural lista"
 else
   echo
   echo "AVISO: la voz natural no funciona y se usará la robótica. Motivo:"

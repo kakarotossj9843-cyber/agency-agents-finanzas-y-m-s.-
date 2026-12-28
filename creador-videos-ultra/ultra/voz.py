@@ -17,6 +17,10 @@ HZ = 48000
 PAUSA_FRASE = 0.28
 SALTO = b"\n"  # sin salto de línea final, eSpeak --stdin se come la última letra
 LUFS_VOZ = -18.0
+# Limpieza de locución: fuera los graves inútiles, menos «caja», más presencia (donde se distinguen las consonantes)
+# y compresión suave para que ninguna sílaba quede por debajo de la música.
+CLARIDAD = ("highpass=f=75,equalizer=f=280:t=q:w=1:g=-2,equalizer=f=3200:t=q:w=0.9:g=3,"
+            "acompressor=threshold=0.09:ratio=2.5:attack=8:release=140")
 
 
 class ErrorVoz(Exception):
@@ -51,14 +55,16 @@ def motor_neuronal():
 
 
 def motivo_robotica():
-    return motor_neuronal() or (None if modelos_piper() else "falta descargar la voz")
+    return motor_neuronal() or (None if voces_kokoro() or modelos_piper() else "falta descargar la voz")
 
 
 def proveedores(ajustes):
     """Estado real de cada proveedor en este dispositivo."""
-    piper = motivo_robotica() is None
+    neuronal = motor_neuronal() is None
     return {
-        "piper": {"nombre": "Piper (natural, sin conexión)", "coste": "gratis", "disponible": piper,
+        "kokoro": {"nombre": "Kokoro (la más clara, sin conexión)", "coste": "gratis",
+                   "disponible": neuronal and bool(voces_kokoro()), "voces": voces_kokoro()},
+        "piper": {"nombre": "Piper (natural, sin conexión)", "coste": "gratis", "disponible": neuronal and bool(modelos_piper()),
                   "voces": modelos_piper()},
         "espeak": {"nombre": "eSpeak (robótica, sin conexión)", "coste": "gratis", "disponible": bool(_espeak()),
                    "voces": ["es-419", "es"]},
@@ -76,7 +82,7 @@ def elegir(ajustes):
     pr = proveedores(ajustes)
     pedido = ajustes["voz_proveedor"]
     if pedido == "auto":
-        pedido = next((p for p in ("piper", "espeak") if pr[p]["disponible"]), None)
+        pedido = next((p for p in ("kokoro", "piper", "espeak") if pr[p]["disponible"]), None)
         if not pedido:
             raise ErrorVoz("No hay motor de voz. Ejecuta instalar_termux.sh o elige «Sin voz» en Ajustes.")
     if pedido not in pr or not pr[pedido]["disponible"]:
@@ -94,18 +100,43 @@ def frases(texto):
 _sesiones = {}
 
 
-def _piper(texto, nombre, velocidad, salida, ej):
-    """Inferencia directa del modelo Piper: fonemas de eSpeak + ONNX Runtime (ambos son paquetes de Termux)."""
-    import numpy as np
+def _sesion(ruta):
+    """Modelo ONNX cargado; solo se guarda el último para no llenar la memoria del teléfono."""
     import onnxruntime as ort
-    modelo = config.VOCES / f"{nombre}.onnx"
-    if nombre not in _sesiones:
+    if ruta not in _sesiones:
         op = ort.SessionOptions()
         op.intra_op_num_threads = config.HILOS or min(4, os.cpu_count() or 2)
         _sesiones.clear()
-        _sesiones[nombre] = (ort.InferenceSession(str(modelo), op, providers=["CPUExecutionProvider"]),
-                             json.loads(modelo.with_name(modelo.name + ".json").read_text(encoding="utf-8")))
-    sesion, conf = _sesiones[nombre]
+        _sesiones[ruta] = ort.InferenceSession(str(ruta), op, providers=["CPUExecutionProvider"])
+    return _sesiones[ruta]
+
+
+def _fonemas(texto, idioma, ej, *extra):
+    """[(fonemas IPA de eSpeak, puntuación que los sigue)]"""
+    r = []
+    for trozo, signo in re.findall(r"([^,;:.!?…]+)([,;:.!?…]*)", texto):
+        if re.search(r"\w", trozo):
+            out, _ = ej.correr([_espeak(), "-q", "--ipa", *extra, "--stdin", "-v", idioma],
+                               entrada=trozo.strip().encode() + SALTO)
+            r.append((re.sub(r"\([a-z0-9-]+\)", "", " ".join(out.decode("utf-8").split())), signo[:1]))
+    return r
+
+
+def _guardar_onda(onda, hz, salida):
+    pico = max(0.01, float(abs(onda).max()))
+    with wave.open(str(salida), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(hz)
+        w.writeframes((onda * (30000 / pico)).astype("<i2").tobytes())
+
+
+def _piper(texto, nombre, velocidad, salida, ej):
+    """Inferencia directa del modelo Piper: fonemas de eSpeak + ONNX Runtime (ambos son paquetes de Termux)."""
+    import numpy as np
+    modelo = config.VOCES / f"{nombre}.onnx"
+    sesion = _sesion(modelo)
+    conf = json.loads(modelo.with_name(modelo.name + ".json").read_text(encoding="utf-8"))
     mapa, ids = conf["phoneme_id_map"], []
 
     def poner(simbolo):
@@ -114,15 +145,10 @@ def _piper(texto, nombre, velocidad, salida, ej):
             ids.extend(mapa["_"])
 
     ids += mapa["^"] + mapa["_"]
-    for trozo, signo in re.findall(r"([^,;:.!?…]+)([,;:.!?…]*)", texto):
-        if not re.search(r"\w", trozo):
-            continue
-        out, _ = ej.correr([_espeak(), "-q", "--ipa", "--stdin", "-v", conf["espeak"]["voice"]],
-                           entrada=trozo.strip().encode() + SALTO)
-        fon = re.sub(r"\([a-z-]+\)", "", " ".join(out.decode("utf-8").split()))
+    for fon, signo in _fonemas(texto, conf["espeak"]["voice"], ej):
         for ch in unicodedata.normalize("NFD", fon):
             poner(ch)
-        poner({"…": "."}.get(signo[:1], signo[:1]) or ",")
+        poner({"…": "."}.get(signo, signo) or ",")
         poner(" ")
     del ids[-1 - len(mapa["_"]):]  # sobra el espacio final
     ids += mapa["$"]
@@ -131,17 +157,51 @@ def _piper(texto, nombre, velocidad, salida, ej):
                "scales": np.array([inf["noise_scale"], inf["length_scale"] / velocidad, inf["noise_w"]], np.float32)}
     if conf.get("num_speakers", 1) > 1:
         entrada["sid"] = np.array([0], np.int64)
-    onda = sesion.run(None, entrada)[0].squeeze()
-    pico = max(0.01, float(abs(onda).max()))
-    with wave.open(str(salida), "wb") as w:
-        w.setnchannels(1)
-        w.setsampwidth(2)
-        w.setframerate(conf["audio"]["sample_rate"])
-        w.writeframes((onda * (30000 / pico)).astype("<i2").tobytes())
+    _guardar_onda(sesion.run(None, entrada)[0].squeeze(), conf["audio"]["sample_rate"], salida)
+
+
+KOKORO = {"Dora (mujer)": "ef_dora", "Alex (hombre)": "em_alex"}
+# diptongos y africadas que Kokoro representa con un solo símbolo (mismas reglas que su conversor, misaki)
+KOKORO_SIMBOLOS = {"a^ɪ": "I", "a^ʊ": "W", "e^ɪ": "A", "o^ʊ": "O", "ɔ^ɪ": "Y", "d^ʒ": "ʤ", "d^z": "ʣ", "t^ʃ": "ʧ",
+                   "t^s": "ʦ", "^": "", "-": ""}
+KOKORO_MAX = 500  # el modelo admite 510 símbolos por llamada
+
+
+def voces_kokoro():
+    d = config.VOCES / "kokoro"
+    if not all((d / x).is_file() for x in ("model_quantized.onnx", "tokenizer.json")):
+        return []
+    return [n for n, f in KOKORO.items() if (d / f"{f}.bin").is_file()]
+
+
+def _kokoro(texto, nombre, velocidad, salida, ej):
+    """Kokoro-82M en español latino: fonemas de eSpeak + ONNX Runtime."""
+    import numpy as np
+    d = config.VOCES / "kokoro"
+    vocab = json.loads((d / "tokenizer.json").read_text(encoding="utf-8"))["model"]["vocab"]
+    estilo = np.fromfile(d / f"{KOKORO[nombre]}.bin", np.float32).reshape(-1, 1, 256)
+    sesion, tandas = _sesion(d / "model_quantized.onnx"), [[]]
+    for fon, signo in _fonemas(texto, "es-419", ej, "--tie=^"):
+        for a, b in KOKORO_SIMBOLOS.items():
+            fon = fon.replace(a, b)
+        ids = [vocab[c] for c in f"{fon}{signo or ','} " if c in vocab][:KOKORO_MAX]
+        if len(tandas[-1]) + len(ids) > KOKORO_MAX:
+            tandas.append([])
+        tandas[-1] += ids
+    ondas = []
+    for ids in filter(None, tandas):
+        ids = ids[:-1] if ids[-1] == vocab[" "] else ids
+        ondas.append(sesion.run(None, {"input_ids": np.array([[0, *ids, 0]], np.int64), "style": estilo[len(ids)],
+                                       "speed": np.array([velocidad], np.float32)})[0].squeeze())
+    if not ondas:
+        raise ErrorVoz(f"No hay nada que leer en: {texto[:60]}")
+    _guardar_onda(np.concatenate(ondas), 24000, salida)
 
 
 def _sintetizar(prov, nombre, texto, velocidad, salida, ej, carpeta):
-    if prov == "piper":
+    if prov == "kokoro":
+        _kokoro(texto, nombre, velocidad, salida, ej)
+    elif prov == "piper":
         _piper(texto, nombre, velocidad, salida, ej)
     elif prov == "espeak":
         ej.correr([_espeak(), "-v", nombre or "es-419", "-s", int(155 * velocidad), "--stdin", "-w", salida],
@@ -184,7 +244,7 @@ def locutar(base, escena, ajustes, carpeta, ej):
     propio = pack.ruta_asset(base, escena.get("narration_audio"))
     prov, nombre = ("archivo", str(propio)) if propio else elegir(ajustes)
     vel = min(1.6, max(0.6, float(ajustes["voz_velocidad"])))
-    marca = [texto, prov, nombre, vel, propio.stat().st_mtime_ns if propio else 0]
+    marca = ["v2", texto, prov, nombre, vel, propio.stat().st_mtime_ns if propio else 0]
     h = hashlib.sha256(json.dumps(marca).encode()).hexdigest()[:16]
     wav, meta = carpeta / f"{h}.wav", carpeta / f"{h}.json"
     if meta.is_file():
@@ -234,8 +294,12 @@ def locutar(base, escena, ajustes, carpeta, ej):
                         if n < len(partes) - 1:
                             w.writeframes(bytes(2 * int(PAUSA_FRASE * HZ)))
                             t += int(PAUSA_FRASE * HZ) / HZ
-            gan = max(-20.0, min(24.0, LUFS_VOZ - nivel(union, ej)["input_i"]))
-            ej.ffmpeg(["-i", union, "-af", f"volume={gan:.2f}dB,alimiter=limit=0.89:level=0:latency=1", "-ar", HZ,
+            limpia = td / "limpia.wav"
+            nivelar = max(-20.0, min(24.0, LUFS_VOZ - nivel(union, ej)["input_i"]))
+            ej.ffmpeg(["-i", union, "-af", f"volume={nivelar:.2f}dB,{CLARIDAD}", "-ar", HZ, "-c:a", "pcm_f32le",
+                       limpia], [limpia])
+            gan = max(-20.0, min(24.0, LUFS_VOZ - nivel(limpia, ej)["input_i"]))
+            ej.ffmpeg(["-i", limpia, "-af", f"volume={gan:.2f}dB,alimiter=limit=0.89:level=0:latency=1", "-ar", HZ,
                        "-c:a", "pcm_s16le", wav], [wav])
         res = {"wav": str(wav), "dur": t, "frases": fr}
     pack.escribir_json(meta, res)

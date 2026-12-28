@@ -21,7 +21,7 @@ bash instalar.sh
 El primer paso actualiza Termux. Si sale `CANNOT LINK EXECUTABLE "ffmpeg"`, es que quedaron paquetes viejos: repite
 `pkg upgrade -y` y `bash instalar.sh`.
 
-Se descargan unos 63 MB de voz natural en español. Hace falta conexión solo para instalar.
+Se descargan unos 93 MB de voz natural en español. Hace falta conexión solo para instalar.
 
 3. Cada vez que quieras usarlo:
 
@@ -50,7 +50,7 @@ Para ver el resultado antes de nada, pulsa **Probar el ejemplo**.
 4. En Termux: `bash conectar_cloudflare.sh`. Pega los dos datos y vuelve a abrir el programa con `bash iniciar.sh`.
 
 La clave es secreta: no la compartas ni la pegues en un chat. Cloudflare regala 10 000 neuronas al día. Un vídeo de 60 segundos
-en los dos formatos gasta unas 3700, así que alcanza para dos o tres al día. Al agotarse, la producción queda en espera y se
+en los dos formatos gasta unas 5000, así que alcanza para unos dos al día. Al agotarse, la producción queda en espera y se
 reanuda al día siguiente. En un documental, no presentes una imagen de IA como si fuera una foto real de los hechos.
 
 ## Escenas 3D
@@ -72,7 +72,7 @@ máximo. Las frases ya creadas no se vuelven a pagar.
 
 | Pieza | Coste | ¿Sale algo del teléfono? |
 |---|---|---|
-| FFmpeg, voz Piper, voz eSpeak, música y efectos integrados | Gratis | No |
+| FFmpeg, voces Kokoro, Piper y eSpeak, música CC0 y efectos integrados | Gratis | No |
 | Fotos de Wikimedia Commons (opcional) | Gratis, con licencia libre | Sí, unas pocas palabras de búsqueda por escena |
 | Imágenes con IA de Cloudflare (opcional) | Gratis hasta la cuota diaria, con cuenta propia | Sí, la descripción visual de cada escena |
 | Escenas 3D programadas (Three.js) | Gratis, las dibuja el propio teléfono | No |
@@ -99,6 +99,11 @@ Límites conocidos:
 - El inicio y el final de cada frase son exactos; el resaltado de cada palabra dentro de la frase es una estimación.
 - El audio original de los clips no se usa.
 - Está probado en Linux con las mismas versiones de Python y de las bibliotecas que usa Termux, y se ha usado en un Vivo.
+
+## Música
+
+Las cuatro pistas son de dominio público (CC0); autores y enlaces en `ultra/musica/LICENCIAS.txt`. Si YouTube avisa por
+Content ID, disputa el aviso con ese enlace.
 
 ## Si la voz suena robótica
 

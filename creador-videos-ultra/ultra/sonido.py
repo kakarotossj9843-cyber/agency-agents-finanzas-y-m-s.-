@@ -1,43 +1,13 @@
-"""Motor de sonido: música y efectos integrados (generados aquí, sin derechos), ducking y mezcla final."""
+"""Motor de sonido: música CC0 incluida, efectos generados aquí, ducking y mezcla final."""
 import wave
+from pathlib import Path
 
 from . import pack, voz
 
 HZ = 48000
 LUFS_FINAL, PICO_FINAL = -14.0, -1.5
-LUFS_MUSICA = -23.0
-
-# acordes en Hz; ocho segundos por acorde
-ACORDES = {
-    "calma": [(130.8, 196.0, 261.6, 329.6), (110.0, 164.8, 220.0, 261.6), (87.3, 174.6, 220.0, 349.2),
-              (98.0, 196.0, 246.9, 293.7)],
-    "tension": [(73.4, 146.8, 174.6, 220.0), (58.3, 116.5, 174.6, 233.1), (98.0, 146.8, 196.0, 233.1),
-                (55.0, 110.0, 164.8, 277.2)],
-    "esperanza": [(98.0, 196.0, 246.9, 392.0), (73.4, 146.8, 220.0, 370.0), (82.4, 164.8, 246.9, 392.0),
-                  (65.4, 130.8, 261.6, 392.0)],
-    "epico": [(73.4, 146.8, 220.0, 293.7), (58.3, 116.5, 233.1, 293.7), (87.3, 130.8, 261.6, 349.2),
-              (65.4, 130.8, 196.0, 329.6)],
-}
-PULSO = {"calma": 0.0, "tension": 0.5, "esperanza": 0.25, "epico": 0.8}
-
-
-def musica_integrada(nombre, salida, ej):
-    """Bucle perfecto de 32 s: las frecuencias se ajustan para que la onda cierre exactamente."""
-    T = 32
-    canales = []
-    for lado in (0, 1):
-        voces = []
-        for k, acorde in enumerate(ACORDES[nombre]):
-            tonos = "+".join(
-                f"{a:.3f}*sin(2*PI*{round((f + (0.35 if lado else -0.35)) * T) / T}*t)"
-                for i, f in enumerate(acorde) for f, a in ((f, 0.30 / (i + 1)), (f * 2, 0.07 / (i + 1))))
-            voces.append(f"pow(max(0\\,cos(PI*(mod(t-{k * 8}+48\\,32)-16)/16))\\,2)*({tonos})")
-        # pulso grave cada segundo
-        golpe = f"+{PULSO[nombre] * 0.5:.2f}*exp(-7*mod(t\\,1))*sin(2*PI*55*t)" if PULSO[nombre] else ""
-        canales.append("+".join(voces) + golpe)
-    ej.ffmpeg(["-f", "lavfi", "-i", f"aevalsrc={'|'.join(canales)}:s=24000:d={T}", "-af",
-               f"lowpass=f=2600,aresample={HZ},alimiter=limit=0.8:level=0", "-c:a", "pcm_s16le", salida], [salida])
-
+LUFS_MUSICA = -25.0  # al hablar baja además unos 10 dB: queda a unos 18 dB o más por debajo de la voz
+MUSICA = Path(__file__).resolve().parent / "musica"  # pistas CC0; ver LICENCIAS.txt
 
 FX = {  # (fuente lavfi, filtro, segundos)
     "whoosh": ("anoisesrc=c=pink:a=0.9:d=0.9:s=11", "bandpass=f=900:w=1400,afade=t=in:d=0.45:curve=exp,"
@@ -137,9 +107,9 @@ def mezclar(plan, base, musica, carpeta, salida, ej, pico=PICO_FINAL):
         ent += ["-stream_loop", "-1", "-i", ruta]
         sal = min(2.5, dur / 4)
         fil.append(f"[0:a]aformat=channel_layouts=stereo,asplit=2[v][sc];[1:a]aresample={HZ},"
-                   f"aformat=channel_layouts=stereo,volume={gan:.2f}dB,atrim=end={dur:.4f},afade=t=in:d=0.8,"
+                   f"aformat=channel_layouts=stereo,equalizer=f=2500:t=q:w=0.7:g=-5,volume={gan:.2f}dB,atrim=end={dur:.4f},afade=t=in:d=0.8,"
                    f"afade=t=out:st={dur - sal:.3f}:d={sal:.3f}[mu];"
-                   f"[mu][sc]sidechaincompress=threshold=0.02:ratio=5:attack=40:release=500[du]")
+                   f"[mu][sc]sidechaincompress=threshold=0.015:ratio=6:attack=25:release=600[du]")
         mez = ["[v]", "[du]"]
     else:
         fil.append("[0:a]aformat=channel_layouts=stereo[v]")
@@ -157,7 +127,7 @@ def mezclar(plan, base, musica, carpeta, salida, ej, pico=PICO_FINAL):
     else:
         limite = 10 ** ((pico - 0.5) / 20)
         af = f"volume={LUFS_FINAL - n['input_i']:.2f}dB,aresample=96000,alimiter=limit={limite:.4f}:level=0:latency=1"
-    ej.ffmpeg(["-i", crudo, "-af", af, "-ar", HZ, "-c:a", "aac", "-b:a", "192k", salida], [salida])
+    ej.ffmpeg(["-i", crudo, "-af", af, "-ar", HZ, "-c:a", "aac", "-b:a", "256k", salida], [salida])
     for p in [crudo, *pistas]:
         p.unlink(missing_ok=True)
     return {"silencio": n["input_i"] < -65}
@@ -167,7 +137,7 @@ def elegir_musica(base, edicion, biblioteca, carpeta, ej):
     """(ruta, dB extra) o None. Prioridad: elección del usuario, pack, integrada."""
     m = edicion.get("music")
     if isinstance(m, str):
-        m = {"builtin": m} if m in ACORDES else {"asset": m}
+        m = {"builtin": m} if m in pack.MUSICAS else {"asset": m}
     m = m if isinstance(m, dict) else {}
     extra = _db(m.get("volume_db"))
     if biblioteca == "ninguna" or (not biblioteca and (m.get("enabled") is False or m.get("builtin") == "none")):
@@ -177,8 +147,5 @@ def elegir_musica(base, edicion, biblioteca, carpeta, ej):
     ruta = pack.ruta_asset(base, m.get("asset"))
     if ruta:
         return ruta, extra
-    n = m.get("builtin") if m.get("builtin") in ACORDES else "calma"
-    s = carpeta / f"musica_{n}.wav"
-    if not s.is_file():
-        musica_integrada(n, s, ej)
-    return s, extra
+    n = m.get("builtin") if m.get("builtin") in pack.MUSICAS else "calma"
+    return MUSICA / f"{n}.m4a", extra

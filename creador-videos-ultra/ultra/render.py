@@ -6,8 +6,11 @@ proceso se corta, se reanuda por la pieza que faltaba.
 """
 import hashlib
 import json
+import os
 import re
 import shutil
+import threading
+from concurrent.futures import ThreadPoolExecutor
 
 from . import config, ff, pack, subs
 
@@ -23,6 +26,7 @@ LOOK = {
     "documental": "eq=contrast=1.05:saturation=0.88:gamma=0.98",
     "vibrante": "eq=contrast=1.08:saturation=1.25",
 }
+VINETA_FILTRO = ",vignette=angle=PI/5.5"
 VINETA = {"cinematografico", "documental", "frio"}
 
 
@@ -132,11 +136,24 @@ def _sello(ruta):
     return [ruta.name, s.st_size, s.st_mtime_ns]
 
 
+def a_la_vez():
+    """Escenas simultáneas. FFmpeg no llena todos los núcleos con una sola, pero cada una ocupa memoria."""
+    if config.ESCENAS_A_LA_VEZ:
+        return max(1, min(4, config.ESCENAS_A_LA_VEZ))
+    try:
+        with open("/proc/meminfo") as f:
+            libre = next(int(x.split()[1]) for x in f if x.startswith("MemAvailable"))
+    except (OSError, StopIteration, ValueError):
+        return 1
+    return 2 if (os.cpu_count() or 1) >= 4 and libre > 2_200_000 else 1
+
+
 class Render:
     def __init__(self, base, trabajo, plan, edicion, formato, calidad, ej, borrador=False, avisar=lambda n, parcial=False: None):
         self.base, self.dir, self.plan, self.ed = base, trabajo, plan, edicion
         self.formato, self.cal, self.ej, self.borrador, self.avisar = formato, calidad, ej, borrador, avisar
         self.fps = plan["fps"]
+        self._cerrojo, self._parciales = threading.Lock(), {}
         self.W, self.H = config.medidas(formato, calidad)
         self.SS = config.CALIDADES[calidad][3]
         self.op = subs.opciones(edicion)
@@ -146,6 +163,15 @@ class Render:
         fuentes = trabajo / "fuentes"
         if not fuentes.is_dir():
             shutil.copytree(config.FUENTES, fuentes)
+
+    def _avance(self, i, n, fin=False):
+        with self._cerrojo:
+            if fin:
+                self._parciales.pop(i, None)
+                self.avisar(n)
+            else:
+                self._parciales[i] = n
+                self.avisar(sum(self._parciales.values()), parcial=True)
 
     def _relleno(self, i, e):
         """Fondo abstracto para borradores sin imagen."""
@@ -172,6 +198,9 @@ class Render:
         fuerza = min(2.5, max(0.2, pack._numero(ed.get("intensity"), 1.0)))
         modo = _encuadre(v["w"], v["h"], W, H, ed)
         es_clip = entrada.suffix.lower() in config.CLIPS
+        vineta = self.look in VINETA and not self._es_3d(entrada)
+        fija = vineta and modo == "cover" and not es_clip  # en una foto fija se aplica una vez, no en cada fotograma
+        color_fijo = VINETA_FILTRO if fija else ""
         if self._es_3d(entrada):  # su cámara ya se mueve y su luz ya está ajustada
             e, color = {**e, "camara": "static"}, ("," + LOOK[look]) if ed.get("look") in LOOK and LOOK[look] else ""
         cam = e["camara"] if e["camara"] in pack.CAMARAS else ("static" if es_clip and not e["camara"] else "zoom_in")
@@ -198,7 +227,7 @@ class Render:
             g.append(f"[f0]scale={fw}:{fh}:flags=lanczos:{A709},format=yuva420p{quieta},"
                      + _camara(cam if cam != "static" else "static", n, fw, fh, fw, fh, fx, fy, fuerza * 0.6, False)
                      + f",scale={_par(fw / S)}:{_par(fh / S)}:flags=bilinear[fg]")
-            g.append("[bg][fg]overlay=(W-w)/2:(H-h)/2:format=yuv420:shortest=0[v]")
+            g.append(f"[bg][fg]overlay=(W-w)/2:(H-h)/2:format=yuv420:shortest=0{VINETA_FILTRO if vineta else ''}[v]")
             return g
         if modo == "viaje":
             BH = H
@@ -207,10 +236,10 @@ class Render:
         else:
             vw, vh = BW, BH
         g.append(f"{origen},scale={BW}:{BH}:force_original_aspect_ratio=increase:flags=lanczos,"
-                 f"crop={BW}:{BH}:(iw-ow)*{fx}:(ih-oh)*{fy},format=rgb24{color},scale={A709},format=yuv420p{quieta}"
+                 f"crop={BW}:{BH}:(iw-ow)*{fx}:(ih-oh)*{fy},format=rgb24{color},scale={A709},format=yuv420p{color_fijo}{quieta}"
                  + ("" if cam == "static" and modo == "cover" else
                     "," + _camara(cam, n, BW, BH, vw, vh, fx, fy, fuerza, modo == "viaje"))
-                 + f",scale={W}:{H}:flags=bilinear[v]")
+                 + f",scale={W}:{H}:flags=bilinear{'' if fija or not vineta else VINETA_FILTRO}[v]")
         return g
 
     def escena(self, i):
@@ -225,7 +254,7 @@ class Render:
         frente = pack.ruta_asset(self.base, cruda.get("foreground"))
         txt = subs.ass(e["frases"], e["rotulo"], e["voz_rel"], (e["n"] - e["d_out"]) / fps, e["d_in"] / fps,
                        self.formato, self.op)
-        h = _huella("v4", W, H, fps, self.cal, self.look, e["n"], e["d_in"], e["d_out"], e["camara"], e["editing"],
+        h = _huella("v5", W, H, fps, self.cal, self.look, e["n"], e["d_in"], e["d_out"], e["camara"], e["editing"],
                     _sello(ruta), _sello(frente) if frente else 0, txt)
         pref = self.dir / f"{self.etq}{i:03d}_{h}"
         pz = {"cuerpo": pref.with_name(pref.name + "_c.mp4")}
@@ -234,7 +263,7 @@ class Render:
         if e["d_out"]:
             pz["out"] = pref.with_name(pref.name + "_o.mp4")
         if all(p.is_file() for p in pz.values()):
-            self.avisar(e["n"])
+            self._avance(i, e["n"], fin=True)
             return pz
         for viejo in self.dir.glob(f"{self.etq}{i:03d}_*"):
             viejo.unlink()
@@ -256,8 +285,6 @@ class Render:
                      f"[v][fr]overlay=0:0:format=yuv420[vf]")
             final = "[vf]"
         post = [f"trim=end_frame={n}", f"setpts=N/{fps}/TB"]
-        if self.look in VINETA and not self._es_3d(ruta):
-            post.append("vignette=angle=PI/5.5")
         post += [f"ass={asn}:fontsdir=fuentes", "format=yuv420p", "setsar=1"]
         marcas = [("in", 0, e["d_in"]), ("cuerpo", e["d_in"], n - e["d_out"]), ("out", n - e["d_out"], n)]
         marcas = [m for m in marcas if m[2] > m[1]]
@@ -267,16 +294,22 @@ class Render:
             g.append(f"[p{k}]trim=start_frame={a}:end_frame={b},settb=1/{fps},setpts=N,fps={fps}[o{k}]")
             sal += ["-map", f"[o{k}]", *_codec(self.cal, fps, nom != "cuerpo"), "-frames:v", b - a, pz[nom]]
         self.ej.ffmpeg([*ent, "-filter_complex", ";".join(g), *sal], list(pz.values()), cwd=self.dir,
-                       al_avanzar=lambda c: self.avisar(min(c, n), parcial=True))
-        self.avisar(n)
+                       al_avanzar=lambda c: self._avance(i, min(c, n)))
+        self._avance(i, n, fin=True)
         return pz
 
     def montar(self, crudas, audio, salida):
         """Renderiza todas las escenas, crea las transiciones y une todo con el audio."""
         self.crudas = crudas
         lista, previa = [], None
-        for i, e in enumerate(self.plan["escenas"]):
-            pz = self.escena(i)
+        with ThreadPoolExecutor(a_la_vez()) as hilos:
+            tareas = [hilos.submit(self.escena, i) for i in range(len(self.plan["escenas"]))]
+            try:
+                piezas = [t.result() for t in tareas]
+            except BaseException:
+                hilos.shutdown(wait=False, cancel_futures=True)
+                raise
+        for pz, e in zip(piezas, self.plan["escenas"]):
             if e["d_in"]:
                 t = pz["in"].with_name(pz["in"].stem + "_" + _huella(previa.name, e["transicion"]) + "_t.mp4")
                 if not t.is_file():

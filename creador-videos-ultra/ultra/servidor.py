@@ -168,7 +168,7 @@ def _limpiar_opciones(d, extra=()):
             r[k] = v
         elif k == "duracion" and isinstance(v, int) and 10 <= v <= 600:
             r[k] = v
-        elif k == "voz_proveedor" and v in ("auto", "piper", "espeak", "edge", "elevenlabs", "ninguna"):
+        elif k == "voz_proveedor" and v in ("auto", "kokoro", "piper", "espeak", "edge", "elevenlabs", "ninguna"):
             r[k] = v
         elif k == "voz_nombre" and isinstance(v, str) and len(v) < 80:
             r[k] = v

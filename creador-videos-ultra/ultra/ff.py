@@ -18,18 +18,19 @@ class Cancelado(Exception):
 
 
 class Ejecutor:
-    """Lanza un proceso cada vez y permite matarlo desde otro hilo."""
+    """Lanza procesos, también desde varios hilos, y permite matarlos todos a la vez."""
 
     def __init__(self):
-        self._proc = None
+        self._procs = set()
         self._cerrojo = threading.Lock()
         self.cancelado = threading.Event()
 
     def cancelar(self):
         self.cancelado.set()
         with self._cerrojo:
-            if self._proc and self._proc.poll() is None:
-                self._proc.kill()
+            for p in self._procs:
+                if p.poll() is None:
+                    p.kill()
 
     def comprobar(self):
         if self.cancelado.is_set():
@@ -40,9 +41,10 @@ class Ejecutor:
         with tempfile.TemporaryFile() as err:
             with self._cerrojo:
                 self.comprobar()
-                self._proc = p = subprocess.Popen(
+                p = subprocess.Popen(
                     [str(c) for c in cmd], cwd=cwd, stderr=err, stdout=subprocess.PIPE,
                     stdin=subprocess.PIPE if entrada is not None else subprocess.DEVNULL)
+                self._procs.add(p)
             if entrada is not None:
                 try:
                     p.stdin.write(entrada)
@@ -62,6 +64,8 @@ class Ejecutor:
             finally:
                 p.stdout.close()
                 codigo = p.wait()
+                with self._cerrojo:
+                    self._procs.discard(p)
             err.seek(0)
             texto = err.read().decode("utf-8", "replace")
         self.comprobar()

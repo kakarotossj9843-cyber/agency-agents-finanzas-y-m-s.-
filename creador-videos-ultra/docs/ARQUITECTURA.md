@@ -17,7 +17,7 @@ Panel web ──► API FastAPI ──► Orquestador (cola en SQLite, 1 tarea) 
 | `ia.py`, `conectar.py` | Imágenes con FLUX.2 en Cloudflare, cuota gratuita y alta de la clave |
 | `voz.py` | Proveedores de voz, una síntesis por frase, nivelado |
 | `subs.py` | SRT y ASS (rótulos y palabra resaltada) |
-| `sonido.py` | Música y efectos integrados, ducking, mezcla a -14 LUFS |
+| `sonido.py` | Música CC0, efectos sintéticos, ducking, mezcla a -14 LUFS |
 | `render.py` | Línea de tiempo en fotogramas, cámara, color, transiciones, montaje |
 | `calidad.py` | Mediciones sobre el archivo final |
 | `orquestador.py` | Estados, reintentos, parada, reanudación, limpieza, informes |
@@ -48,7 +48,10 @@ finales superan todas las pruebas.
   codificar; el resto se une sin recomprimir. La memoria no crece con la duración y un cierre solo pierde la pieza en curso.
 - **Cámara con `perspective`**, no con `zoompan`: el recorrido es subpíxel y no tiembla.
 - **La voz manda.** Los tiempos se calculan después de sintetizar cada frase, así que la sincronía no se estima.
-- **Voz Piper sin su paquete.** `piper-tts` no publica binarios para Android; se usan directamente `espeak` y `python-onnxruntime`, que
+- **Voz Kokoro por defecto.** Con 24 frases transcritas por Whisper, limpias y con ruido, tuvo un 0,9 % de palabras mal
+  entendidas; Piper 3,6 % y eSpeak 24 %. Piper queda como reserva si ya estaba instalada.
+- **Dos escenas a la vez** con 4 núcleos y memoria libre; se cambia con `ULTRA_ESCENAS_A_LA_VEZ`.
+- **Voces sin su paquete.** `piper-tts` no publica binarios para Android; se usan directamente `espeak` y `python-onnxruntime`, que
   Termux sí ofrece.
 - **FastAPI 0.115 con Pydantic 1.10.** Las versiones nuevas obligan a compilar Rust en el teléfono.
 

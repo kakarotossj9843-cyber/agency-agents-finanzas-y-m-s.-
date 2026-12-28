@@ -99,3 +99,11 @@ def test_asset_no_sale_de_la_carpeta(hacer_pack):
     b = hacer_pack([{"id": "a", "duration": 1}])
     for v in ("../project.json", "/etc/passwd", "assets/../../project.json", "", None, 3):
         assert pack.ruta_asset(b, v) is None
+
+
+def test_encargo_para_flow():
+    t = pack.encargo("Inundaciones", 60, flow=True)
+    e = pack.extraer_json(t)["storyboard"]["scenes"][0]
+    assert e["video_prompt"] and "asset" not in e
+    assert "No generes imágenes" in t and "world3d" not in t
+    assert "genera las imágenes" in pack.encargo("Inundaciones", 60)

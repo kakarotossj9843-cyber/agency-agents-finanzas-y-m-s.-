@@ -394,8 +394,10 @@ def exportar_zip(base, salida):
                 z.write(f, f.relative_to(base).as_posix())
 
 
-def encargo(tema, duracion, titulo=""):
-    """Texto listo para pegar en ChatGPT. Es el único «puente» que existe hoy: lo copia el usuario."""
+def encargo(tema, duracion, titulo="", flow=False):
+    """Texto listo para pegar en ChatGPT. Es el único «puente» que existe hoy: lo copia el usuario.
+
+    Con `flow`, cada escena lleva un prompt de vídeo para Google Flow y no se piden imágenes a ChatGPT."""
     n = max(5, round(duracion / 5.5))
     ejemplo = {
         "project": {"pack_version": VERSION, "title": titulo or tema, "topic": tema, "language": "es",
@@ -413,6 +415,24 @@ def encargo(tema, duracion, titulo=""):
             "subtitles": {"style": "viral", "highlight_color": "#FFD400"}},
         "quality_check": {"checks": ["Qué debo revisar en el vídeo terminado"]},
     }
+    if flow:
+        visual = """- "video_prompt" en TODAS las escenas: en inglés, entre 30 y 60 palabras, para un generador de vídeo. Di qué se mueve, \
+cómo se mueve la cámara, lugar, luz y encuadre, en un solo plano continuo, sin diálogos ni texto. Una sola acción por clip.
+"""
+        final = "No generes imágenes: los clips se harán después en Google Flow. Responde solo con el JSON."
+        ejemplo["storyboard"]["scenes"][0]["video_prompt"] = "Prompt detallado del clip"
+        del ejemplo["storyboard"]["scenes"][0]["asset"]
+    else:
+        visual = f"""- "world3d" (opcional): si la escena encaja con uno de estos mundos 3D animados, añádelo y no generes su imagen. Ejemplo: \
+{{"type": "oceano", "hora": "noche"}}. Tipos: oceano (barco), fondo_marino (cable, ancla), globo (lugares: [[lat, lon]], \
+rutas: [[[lat, lon], [lat, lon]]]), montanas (nieve), ciudad (inundada, lluvia), espacio (anillos, color), particulas (color). \
+Los extras son true o false; todos admiten hora (dia, atardecer, noche) y tormenta.
+- "clip": true en las 4 escenas donde más importe el movimiento, incluida la primera. En ellas añade "video_prompt": en \
+inglés, qué se mueve, cómo se mueve la cámara, lugar y luz, en un solo plano y sin diálogos.
+"""
+        final = """Después del JSON, genera las imágenes una a una y en orden, con el nombre s01, s02, s03… Mantén el mismo estilo en \
+todas, sin texto dentro de la imagen y con el sujeto centrado. Hazlas verticales; si puedes, haz también una versión \
+horizontal de cada una."""
     return f"""Eres el director creativo de CREADOR DE VÍDEOS ULTRA. Prepara el paquete creativo completo de este vídeo:
 
 TEMA: {tema}
@@ -438,13 +458,7 @@ deja una pregunta abierta que se resuelva más adelante. Termina sin despedidas 
 la más concreta a la más general. Máximo 3 palabras cada una: lugares y objetos, nunca estilo ni emociones.
 - "visual_prompt": en inglés, entre 30 y 60 palabras: sujeto, lugar, acción, luz y encuadre. Repite en todas las escenas \
 los mismos rasgos de personajes y lugares.
-- "world3d" (opcional): si la escena encaja con uno de estos mundos 3D animados, añádelo y no generes su imagen. Ejemplo: \
-{{"type": "oceano", "hora": "noche"}}. Tipos: oceano (barco), fondo_marino (cable, ancla), globo (lugares: [[lat, lon]], \
-rutas: [[[lat, lon], [lat, lon]]]), montanas (nieve), ciudad (inundada, lluvia), espacio (anillos, color), particulas (color). \
-Los extras son true o false; todos admiten hora (dia, atardecer, noche) y tormenta.
-- "clip": true en las 4 escenas donde más importe el movimiento, incluida la primera. En ellas añade "video_prompt": en \
-inglés, qué se mueve, cómo se mueve la cámara, lugar y luz, en un solo plano y sin diálogos.
-- "on_screen_text": máximo 6 palabras, o vacío.
+{visual}- "on_screen_text": máximo 6 palabras, o vacío.
 - camera: {", ".join(CAMARAS)}
 - transition (entrada a la escena): {", ".join(TRANSICIONES)}
 - look: {", ".join(ASPECTOS)}
@@ -452,7 +466,5 @@ inglés, qué se mueve, cómo se mueve la cámara, lugar y luz, en un solo plano
 - sfx y ambience: {", ".join(EFECTOS)} (o vacío)
 - focus es el punto importante de la imagen, [x, y] de 0 a 1.
 
-Después del JSON, genera las imágenes una a una y en orden, con el nombre s01, s02, s03… Mantén el mismo estilo en \
-todas, sin texto dentro de la imagen y con el sujeto centrado. Hazlas verticales; si puedes, haz también una versión \
-horizontal de cada una.
+{final}
 """

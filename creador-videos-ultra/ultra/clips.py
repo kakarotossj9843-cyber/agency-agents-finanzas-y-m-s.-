@@ -140,7 +140,8 @@ def prompt_de(escena, edicion):
         base = escena["visual_prompt"] or ". ".join(x for x in (escena["on_screen_text"], escena["narration"]) if x)
         base = f"{base.rstrip('. ')}. Natural, realistic motion in the scene, {CAMARA.get(escena['camera'], 'slow push in')}"
     look = pack._texto(edicion.get("look")).lower()
-    return (f"{base[:1600].rstrip('. ')}. {ia.ESTILO.get(look, ia.ESTILO['cinematografico'])}. Single continuous shot, no "
+    estilo = ia.ESTILO.get(look, ia.ESTILO["cinematografico"]).replace("film still", "film look").replace("photograph", "footage")
+    return (f"{base[:1600].rstrip('. ')}. {estilo}. Single continuous shot, no "
             "scene cuts. No dialogue, no music, no on-screen text, no letters, no logos.")
 
 

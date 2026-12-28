@@ -1,2 +1,2 @@
 """Creador de Vídeos Ultra: fábrica audiovisual local (Termux / Linux)."""
-__version__ = "0.6.0"
+__version__ = "0.7.0"

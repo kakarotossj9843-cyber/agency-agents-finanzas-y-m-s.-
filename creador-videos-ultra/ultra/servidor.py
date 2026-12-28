@@ -224,9 +224,9 @@ def ver(pid: str):
 
 
 @app.get("/api/proyectos/{pid}/encargo")
-def ver_encargo(pid: str):
+def ver_encargo(pid: str, flow: bool = False):
     p = proyectos.obtener(pid)
-    return {"texto": pack.encargo(p["tema"], p["duracion"], p["titulo"])}
+    return {"texto": pack.encargo(p["tema"], p["duracion"], p["titulo"], flow)}
 
 
 @app.post("/api/proyectos/{pid}/duplicar")

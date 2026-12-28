@@ -62,6 +62,18 @@ elegirlo con `world3d`. Cada clip dura lo mismo que su frase.
 Las dibuja Chrome con el chip gráfico del teléfono, así que deja la pantalla abierta hasta que termine. Si va lento o falta
 memoria, usa 720p.
 
+## Clips con Google Flow (sin clave)
+
+Google no ofrece una conexión con Flow, así que los textos se copian y los clips se suben a mano. El proyecto te guía:
+
+1. Copia el encargo con **Clips de vídeo con Google Flow** elegido: ChatGPT escribirá un texto de vídeo para cada escena.
+2. En **Clips con Google Flow**, pulsa **Copiar texto y abrir Flow**. Pégalo, elige vídeo, formato y duración, y descarga el clip.
+3. Vuelve y pulsa **Subir el clip**. El programa pasa a la siguiente escena.
+
+También puedes copiar la lista entera para el Agente de Flow y subir todos los clips juntos. Se colocan por nombre (s01, s02…),
+por las palabras del nombre o por orden de descarga: revisa las miniaturas. La cuenta gratuita da 50 créditos al día y Google AI
+Pro añade 1000 al mes; un clip de 720p gasta 3 por segundo. El sonido de los clips no se usa.
+
 ## Clips de vídeo con IA de Google (de pago, opcional)
 
 Usa Gemini Omni Flash 1.2, el sucesor de Veo en la API de Google. Cuesta unos 0,07 dólares por segundo en 720p y 0,105 en 1080p.
@@ -75,9 +87,7 @@ Al producir eliges las 4 escenas clave, todas o ninguna, y ves el precio antes d
 cuenta como gastado y no se repite solo. El tope del programa es un cálculo con la tarifa publicada: el cobro real está en tu
 cuenta de Google.
 
-**Gratis con Google Flow:** pulsa **Prompt de vídeo** en una escena, pégalo en <https://labs.google/fx/tools/flow> y sube el
-clip con **Subir** o **Cambiar**. La cuenta gratuita da 50 créditos al día, unos cinco clips de hasta 8 segundos. No se conecta
-solo: Google no ofrece esa conexión. En redes sociales, activa la etiqueta de contenido con IA.
+En redes sociales, activa la etiqueta de contenido con IA.
 
 ## Voz ElevenLabs (de pago, opcional)
 

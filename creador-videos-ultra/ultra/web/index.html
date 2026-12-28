@@ -103,7 +103,8 @@ async proyecto(id){
   const gasto=a.voz_proveedor=="elevenlabs"?p.escenas.reduce((s,e)=>s+e.narration.length,0):0;
   const inf=p.informe,falta=new Set((inf?.faltan||[]).map(f=>f.escena)),viva=p.producciones.find(x=>x.en_cola);
   const paso=`<div class="caja"><b>${p.tiene_pack?"Cambiar el paquete creativo":"Consigue el paquete creativo"}</b>
-   <ol class="pas"><li>Copia el encargo y pégalo en ChatGPT.</li><li>Copia su respuesta y pégala aquí, o importa el ZIP.</li><li>Sube las imágenes que haya creado.</li></ol>
+   <label for="vis">Imágenes del vídeo</label><select id="vis"><option value="1">Clips de vídeo con Google Flow</option><option value="" ${localStorage.vis===""?"selected":""}>Imágenes creadas por ChatGPT</option></select>
+   <ol class="pas"><li>Copia el encargo y pégalo en ChatGPT.</li><li>Copia su respuesta y pégala aquí, o importa el ZIP.</li><li>Crea los clips en Flow o sube las imágenes.</li></ol>
    <button class="${p.tiene_pack?"":"pri"} ancho" data-a="encargo" data-id="${id}">Copiar encargo para ChatGPT</button>
    <textarea id="enc" readonly hidden style="margin-top:10px" aria-label="Encargo"></textarea>
    <label for="txt">Respuesta de ChatGPT</label><textarea id="txt" placeholder="Pega aquí el bloque JSON completo"></textarea>
@@ -116,22 +117,24 @@ async proyecto(id){
    ${falta.size?`<p>Faltan imágenes en ${falta.size} de ${inf.escenas} escenas.</p><label for="img">Imágenes que faltan</label><select id="img">${sis.ia?`<option value="ia">Crearlas con IA gratis (Cloudflare)</option>`:""}<option value="3d">Animarlas en 3D en este teléfono (gratis)</option><option value="fotos">Buscar fotos reales gratis (Wikimedia)</option><option value="">Las subo yo</option></select><p class="s" style="margin-top:6px">En 3D hay ${Object.keys(MUNDOS).length} mundos programados y se elige el que mejor encaja; deja esta pantalla abierta mientras se dibujan. ${sis.ia?"Para crearlas, se envía a Cloudflare la descripción de cada escena.":"Para crear imágenes con IA, conecta Cloudflare: ejecuta «bash conectar_cloudflare.sh» en Termux."} Al buscar fotos, se envían a Wikimedia unas pocas palabras. Después puedes cambiar las que no encajen.</p>`:""}
    ${sis.clips.conectada?`<label for="clq">Clips de vídeo con IA de Google (de pago)</label><select id="clq"><option value="mejores">Calculando el precio…</option></select>
    <div class="fila"><div><label for="clf">Formato de los clips</label><select id="clf"><option value="9:16">Vertical</option><option value="16:9">Horizontal</option><option value="9:16,16:9">Los dos (doble precio)</option></select></div><div><label for="clr">Resolución</label><select id="clr"><option value="720p">720p</option><option value="1080p">1080p (+50 %)</option></select></div></div>
-   <p class="s" id="clt" style="margin-top:6px"></p>`:`<p class="s">Para añadir clips de vídeo con IA de Google, de pago, ejecuta «bash conectar_google.sh» en Termux. También puedes hacerlos gratis en <a href="https://labs.google/fx/tools/flow" target="_blank" rel="noopener">Google Flow</a>: pulsa «Prompt de vídeo» en una escena, pégalo allí y sube el clip.</p>`}
+   <p class="s" id="clt" style="margin-top:6px"></p>`:""}
    <div class="fila"><div><label for="cal">Calidad</label><select id="cal">${[["1080p","1080p (final)"],["720p","720p (más rápido)"],["borrador","540p (borrador)"]].map(([k,t])=>`<option value="${k}" ${k==a.calidad?"selected":""}>${t}</option>`).join("")}</select></div>
    <div><label for="mus">Música</label><select id="mus"><option value="">La del paquete</option><option value="ninguna">Sin música</option>${b.filter(x=>x.tipo=="audio").map(x=>`<option value="${h(x.nombre)}">${h(x.nombre)}</option>`).join("")}</select></div></div>
    <label class="chk"><input type="checkbox" id="f9" ${a.formatos.includes("9:16")?"checked":""}>Vertical 9:16</label>
    <label class="chk"><input type="checkbox" id="f16" ${a.formatos.includes("16:9")?"checked":""}>Horizontal 16:9</label>
    ${falta.size?`<label class="chk"><input type="checkbox" id="bor">Borrador: usar fondos de relleno</label>`:""}
    ${robot?`<p class="et va" style="margin-top:10px">La voz sonará robótica: la voz natural no está lista. Cierra el programa y ejecuta «bash instalar.sh» en Termux.</p>`:""}${gasto?`<p class="et va" style="margin-top:10px">Voz ElevenLabs: puede gastar hasta ${gasto} créditos de tu cuenta. Lo ya locutado no se vuelve a cobrar.</p>`:""}<button class="pri ancho" style="margin-top:10px" data-a="producir" data-id="${id}" data-g="${gasto}">Iniciar producción</button></div>`:""}
+  ${p.escenas.length&&!viva?'<div class="caja" id="flu"></div>':""}
   ${p.producciones.filter(x=>!x.en_cola).length?`<h2>Producciones</h2>${p.producciones.filter(x=>!x.en_cola).map(x=>filaProd({...x,titulo:hace(x.creado)})).join("")}`:""}
   ${p.escenas.length?`<h2>${p.escenas.length} ${p.escenas.length==1?"escena":"escenas"}</h2><button class="ancho" data-a="varias" data-id="${id}">Subir varias imágenes a la vez</button><p class="s" style="margin-top:6px">Se colocan por nombre (s01, s02…) o, si no coincide, en las escenas vacías por orden.</p>
-  ${p.escenas.map(e=>{const f=e.archivos.asset||e.archivos.asset_vertical||e.archivos.asset_horizontal,ru=f&&`/api/proyectos/${id}/assets/${f.split("/").map(u).join("/")}`;
-   return`<div class="esc">${f?/\.(png|jpe?g|webp)$/i.test(f)?`<img class="m" loading="lazy" alt="Imagen de la escena ${h(e.id)}" src="${ru}">`:`<div class="m" style="color:var(--s)">Clip</div>`:`<div class="m">Falta la imagen</div>`}
+  ${p.escenas.map(e=>{const f=e.archivos.asset_vertical||e.archivos.asset_horizontal||e.archivos.asset,ru=f&&`/api/proyectos/${id}/assets/${f.split("/").map(u).join("/")}`;
+   return`<div class="esc">${f?/\.(png|jpe?g|webp)$/i.test(f)?`<img class="m" loading="lazy" alt="Imagen de la escena ${h(e.id)}" src="${ru}">`:`<video class="m" muted playsinline preload="metadata" aria-label="Clip de la escena ${h(e.id)}" src="${ru}#t=0.5"></video>`:`<div class="m">Falta la imagen</div>`}
    <div><span class="s">${h(e.id)} · ${e.duration} s${e.on_screen_text?" · "+h(e.on_screen_text):""}</span><p>${h(e.narration)||"Sin narración"}</p>
    <button data-a="una" data-id="${id}" data-e="${h(e.id)}">${f?"Cambiar":"Subir"}</button> <button data-a="foto" data-id="${id}" data-e="${h(e.id)}">${f?"Otra foto":"Buscar foto"}</button> ${sis.ia?`<button data-a="foto" data-f="ia" data-id="${id}" data-e="${h(e.id)}">Crear con IA</button> `:""}<button data-a="tres" data-id="${id}" data-e="${h(e.id)}" data-m="${e.mundo}">Animar en 3D</button> ${sis.clips.conectada?`<button data-a="clip" data-id="${id}" data-e="${h(e.id)}" data-s="${e.clip_s}">Clip con IA (de pago)</button> `:""}<button data-a="prompt" data-t="${h(e.prompt_video)}">Prompt de vídeo</button> ${e.visual_prompt?`<button data-a="prompt" data-t="${h(e.visual_prompt)}">Prompt de imagen</button>`:""}</div></div>`}).join("")}`:""}
   ${inf?.avisos.length?`<details><summary>${inf.avisos.length} avisos del paquete</summary><div class="s">${inf.avisos.map(x=>`<div>${h(x)}</div>`).join("")}</div></details>`:""}
   ${p.tiene_pack?`<details><summary>Cambiar el paquete creativo</summary>${paso}</details>`:""}
   <h2>Proyecto</h2><div class="fila"><button data-a="duplicar" data-id="${id}">Duplicar</button>${p.tiene_pack?`<a class="b" href="/api/proyectos/${id}/exportar" download>Exportar ZIP</a>`:""}${p.archivado?"":`<button data-a="archivar" data-id="${id}">Archivar</button>`}</div>`,async()=>{
+    if($("#flu"))flujo(p);
     if($("#clq")){const c=[$("#clf"),$("#clr"),$("#clq")];c.forEach(x=>x.onchange=()=>precios(id).catch(e=>msg(e.message,1)));await precios(id)}return 1}]},
 async cola(){
   return[`<h1>Producciones</h1><div id="l"></div>`,async()=>{
@@ -179,6 +182,32 @@ const subir=(id,f,e,c)=>api("POST",`proyectos/${id}/assets?nombre=${u(f.name)}&e
 const MEDIOS="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm,.mkv";
 
 const MUNDOS={oceano:"Mar con barco",fondo_marino:"Fondo del mar",globo:"Globo terráqueo",montanas:"Montañas",ciudad:"Ciudad",espacio:"Espacio",particulas:"Partículas abstractas"};
+/* Asistente de Google Flow: Google no ofrece conexión, así que el usuario copia cada texto y sube cada clip. */
+let FLU=null,salto=0;
+const esClip=f=>f&&/\.(mp4|mov|webm|mkv|m4v)$/i.test(f)&&!/_3d\d+_/.test(f);
+function flujo(p){
+  const lado=localStorage.lado||"vertical",hay=e=>esClip(e.archivos["asset_"+lado])||esClip(e.archivos.asset),pend=p.escenas.filter(e=>!hay(e)),e=pend[salto%(pend.length||1)];
+  FLU={id:p.id,lado,pend,e,todas:p.escenas};
+  $("#flu").innerHTML=`<b>Clips con Google Flow</b><p class="s">${p.escenas.length-pend.length} de ${p.escenas.length} escenas con clip${pend.length?`. Los que faltan gastan unos ${pend.reduce((s,x)=>s+x.clip_s*3,0)} créditos de Flow en 720p`:""}.</p>
+  <label for="lad">Formato</label><select id="lad"><option value="vertical">Vertical 9:16</option><option value="horizontal" ${lado=="horizontal"?"selected":""}>Horizontal 16:9</option></select>
+  ${e?`<p style="margin-top:14px"><b>Escena ${h(e.id)}: clip ${lado} de ${e.clip_s} segundos</b></p><p class="s">${h(e.narration||e.on_screen_text)}</p>
+  <button class="pri ancho" style="margin-top:10px" data-a="fabrir">1. Copiar texto y abrir Flow</button><textarea id="flt" readonly hidden style="margin-top:10px" aria-label="Texto para Flow"></textarea>
+  <button class="ancho" style="margin-top:10px" data-a="fsubir">2. Subir el clip de ${h(e.id)}</button>
+  ${pend.length>1?`<button class="ancho" style="margin-top:10px" data-a="fsaltar">Pasar a otra escena</button>
+  <details><summary>Hacer los ${pend.length} clips de una vez</summary><p class="s">Activa el Agente en Flow y pégale la lista. Al terminar, descarga los clips en orden y súbelos juntos. Comprueba abajo que cada uno quedó en su escena.</p>
+  <button class="ancho" style="margin-top:10px" data-a="fagente">Copiar la lista y abrir Flow</button><button class="ancho" style="margin-top:10px" data-a="fvarios">Subir varios clips</button></details>`:""}`:`<p class="et ok" style="margin-top:10px">Todas las escenas tienen clip ${lado}. Ya puedes iniciar la producción.</p>`}`;
+  $("#lad").onchange=x=>{localStorage.lado=x.target.value;salto=0;flujo(p)}}
+async function aFlow(t){await copiar(t,$("#flt"));if($("#flt").hidden)open("https://labs.google/fx/tools/flow","_blank","noopener")}
+/* Reparte clips: por nombre (s01…), por palabras del nombre que solo encajan con una escena o, si no, por orden de descarga. */
+function repartir(fs,todas,pend){
+  const num=s=>+(s.match(/\d+/)||[NaN])[0],pal=s=>new Set(s.toLowerCase().match(/[a-z]{4,}/g)||[]),libres=[...pend],plan=[],resto=[];
+  const usar=(f,e)=>{plan.push([f,e.id]);const i=libres.indexOf(e);if(i>=0)libres.splice(i,1)};
+  const orden=[...fs].sort((a,b)=>a.lastModified-b.lastModified||a.name.localeCompare(b.name,"es",{numeric:true}));
+  for(const f of orden){const m=f.name.toLowerCase().match(/^s(?:cene|c)?[_ -]?0*(\d+)(?!\d)/),e=m&&todas.find(x=>num(x.id)==+m[1]);e&&!plan.some(x=>x[1]==e.id)?usar(f,e):resto.push(f)}
+  const dudas=[];
+  for(const f of resto){const w=[...pal(f.name)],n=libres.map(e=>{const q=pal(e.prompt_video);return[w.filter(x=>q.has(x)).length,e]}).sort((a,b)=>b[0]-a[0]);n[0]?.[0]>2&&n[0][0]>(n[1]?.[0]||0)?usar(f,n[0][1]):dudas.push(f)}
+  let sin=0;for(const f of dudas)libres.length?usar(f,libres[0]):sin++;
+  return{plan,sin}}
 let PRE=null;
 async function precios(id){
   const s=$("#clq"),v=s.value,b=await api("GET",`proyectos/${id}/clips?formatos=${u($("#clf").value)}&resolucion=${$("#clr").value}`),o=b.opciones,n=k=>o[k].escenas.length;PRE=b;
@@ -218,6 +247,13 @@ async tres(b){
   const f=[];if($("#f9")?.checked??1)f.push("9:16");if($("#f16")?.checked??1)f.push("16:9");if(!f.length)throw Error("Elige al menos un formato");
   const g=$('[data-a="producir"]');if(g&&!pagar(g))return;
   const y=scrollY;await dibujar(b.dataset.id,{escena:b.dataset.e,tipo:$("#mun select").value,formatos:f,...($("#cal")?{calidad:$("#cal").value}:{})});msg("Escena animada");await pintar();scrollTo(0,y)},
+async fabrir(){await aFlow(`${FLU.lado=="vertical"?"Vertical 9:16":"Horizontal 16:9"} video, ${FLU.e.clip_s} seconds. ${FLU.e.prompt_video}`)},
+async fagente(){await aFlow(`Create ${FLU.pend.length} separate videos, one for each numbered item below, in this order. All of them ${FLU.lado=="vertical"?"vertical 9:16":"horizontal 16:9"}, 720p, one output each, never merged. Rename each finished video with its code. Ask me once before spending credits.\n\n`+FLU.pend.map(e=>`${e.id} (${e.clip_s} seconds): ${e.prompt_video}`).join("\n\n"))},
+async fsaltar(){salto++;const p=await api("GET","proyectos/"+FLU.id);flujo(p)},
+async fsubir(){const F=FLU,[f]=await elegir("video/*");if(!f)return;msg("Subiendo…");await subir(F.id,f,F.e.id,"asset_"+F.lado);msg(`Clip colocado en ${F.e.id}`);const y=scrollY;await pintar();scrollTo(0,y)},
+async fvarios(){const F=FLU,fs=await elegir("video/*",1);if(!fs.length)return;const{plan,sin}=repartir(fs,F.todas,F.pend);let n=0;
+  for(const[f,e]of plan){msg(`Subiendo ${++n} de ${plan.length}…`);await subir(F.id,f,e,"asset_"+F.lado)}
+  msg(`${plan.length} clips colocados${sin?`; ${sin} sin escena libre`:""}. Revisa las miniaturas`);salto=0;await pintar()},
 async clip(b){
   const f=($("#clf")?.value||"9:16").split(","),r=$("#clr")?.value||"720p",x=(await api("GET",`proyectos/${b.dataset.id}/clips?formatos=${u(f.join())}&resolucion=${r}`)).por_escena[b.dataset.e];
   if(!permiso(x,`${f.length==1?"un clip":"dos clips"} de ${b.dataset.s} segundos`))return;
@@ -225,7 +261,7 @@ async clip(b){
 async crear(){const p=await api("POST","proyectos",{tema:$("#tema").value,duracion:+$("#dur").value});ir("proyecto/"+p.id)},
 async ejemplo(){const p=await api("POST","ejemplo");ir("proyecto/"+p.id)},
 async importar(){const[f]=await elegir(".zip,application/zip");if(!f)return;msg("Importando…");const p=await api("POST","importar",undefined,f);ir("proyecto/"+p.id)},
-async encargo(b){const r=await api("GET",`proyectos/${b.dataset.id}/encargo`);await copiar(r.texto,$("#enc"))},
+async encargo(b){const r=await api("GET",`proyectos/${b.dataset.id}/encargo?flow=${!!(localStorage.vis=$("#vis").value)}`);await copiar(r.texto,$("#enc"))},
 async pegar(b){await api("POST",`proyectos/${b.dataset.id}/pack-texto`,{texto:$("#txt").value});msg("Paquete importado");pintar()},
 async zip(b){const[f]=await elegir(".zip,application/zip");if(!f)return;msg("Importando…");await api("POST",`proyectos/${b.dataset.id}/pack`,undefined,f);msg("Paquete importado");pintar()},
 async una(b){const[f]=await elegir(MEDIOS);if(!f)return;msg("Subiendo…");await subir(b.dataset.id,f,b.dataset.e);msg("Escena actualizada");pintar()},

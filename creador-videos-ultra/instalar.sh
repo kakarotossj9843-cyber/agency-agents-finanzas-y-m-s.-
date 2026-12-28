@@ -6,6 +6,9 @@ cd "$(dirname "$0")"
 # Kokoro-82M (Apache 2.0): la voz sin conexión que mejor se entiende de las comparadas. Versión fijada.
 KOKORO="https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231"
 KOKORO_SHA=fbae9257e1e05ffc727e951ef9b9c98418e6d79f1c9b6b13bd59f5c9028a1478
+# Depth Anything V2 Small (Apache 2.0): profundidad de una foto, para animarla en 3D. Versión fijada.
+PROF="https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/4472b7362082ad9968fee890ca0f1e5aca36b93d/onnx/model_quantized.onnx"
+PROF_SHA=fcf51f1b230362b28690bb9d1809bf0431f29cad20534e3f589bd7285547f20d
 
 if [ -n "${TERMUX_VERSION:-}" ] || [ -d /data/data/com.termux ]; then
   # Termux no admite mezclar paquetes viejos y nuevos: FFmpeg no arranca si sus bibliotecas van atrasadas.
@@ -66,6 +69,15 @@ if fallo="$(entorno/bin/python -c 'import numpy, onnxruntime' 2>&1)"; then
     rm -f "$M"
     echo "AVISO: no se pudo descargar la voz Kokoro. Repite «bash instalar.sh» con buena conexión."
     if ls "$DATOS"/*.onnx >/dev/null 2>&1; then echo "Mientras tanto se usará la voz natural anterior."; fi
+  fi
+  P="$DATOS/profundidad/model_quantized.onnx"
+  mkdir -p "$DATOS/profundidad"
+  [ -s "$P" ] || { echo "==> Descargando el modelo para animar fotos (27 MB, gratuito)"; curl -fL --retry 3 -o "$P.parte" "$PROF" && mv "$P.parte" "$P" || true; }
+  if echo "$PROF_SHA  $P" | sha256sum -c --status 2>/dev/null; then
+    echo "==> Animación de fotos lista"
+  else
+    rm -f "$P"
+    echo "AVISO: no se pudo descargar el modelo para animar fotos. Repite «bash instalar.sh» con buena conexión."
   fi
 else
   echo

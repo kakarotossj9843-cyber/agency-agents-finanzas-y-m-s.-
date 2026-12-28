@@ -53,47 +53,21 @@ La clave es secreta: no la compartas ni la pegues en un chat. Cloudflare regala 
 en los dos formatos gasta unas 5000, así que alcanza para unos dos al día. Al agotarse, la producción queda en espera y se
 reanuda al día siguiente. En un documental, no presentes una imagen de IA como si fuera una foto real de los hechos.
 
-## Escenas 3D
+## Animar tus imágenes en 3D
 
-En «Imágenes que faltan» elige **Animarlas en 3D**, o pulsa **Animar en 3D** en una escena. Hay siete mundos: mar con barco,
-fondo del mar, globo terráqueo, montañas, ciudad, espacio y partículas. El programa propone uno según el texto y ChatGPT puede
-elegirlo con `world3d`. Cada clip dura lo mismo que su frase.
+Pulsa **Animar las fotos en 3D** en el proyecto, o **Animar esta foto** en una escena. El programa calcula qué está cerca y qué
+está lejos en tu imagen y mueve la cámara dentro de ella. Sirve cualquier foto o dibujo y la imagen no se cambia por otra.
+**Quitar animación** devuelve la foto original.
 
-Las dibuja Chrome con el chip gráfico del teléfono, así que deja la pantalla abierta hasta que termine. Si va lento o falta
+Se mueve la cámara, no el sujeto: un pato no nadará. Para eso, en «Clips con Google Flow» pulsa **Guardar la imagen**, añádela en
+Flow como primer fotograma, pega el texto copiado y sube el clip que te dé.
+
+**Escenario 3D** es otra cosa: sustituye la imagen por un mundo ya hecho. Hay nueve: mar con barco, fondo del mar, globo
+terráqueo, montañas, ciudad, desierto, playa con palmeras, espacio y partículas. El programa propone uno según el texto y
+ChatGPT puede elegirlo con `world3d`.
+
+Todo lo dibuja Chrome con el chip gráfico del teléfono, así que deja la pantalla abierta hasta que termine. Si va lento o falta
 memoria, usa 720p.
-
-## Clips con Google Flow (sin clave)
-
-Google no ofrece una conexión con Flow, así que los textos se copian y los clips se suben a mano. El proyecto te guía:
-
-1. Copia el encargo con **Clips de vídeo con Google Flow** elegido: ChatGPT escribirá un texto de vídeo para cada escena.
-2. En **Clips con Google Flow**, pulsa **Copiar texto y abrir Flow**. Pégalo, elige vídeo, formato y duración, y descarga el clip.
-3. Vuelve y pulsa **Subir el clip**. El programa pasa a la siguiente escena.
-
-También puedes copiar la lista entera para el Agente de Flow y subir todos los clips juntos. Se colocan por nombre (s01, s02…),
-por las palabras del nombre o por orden de descarga: revisa las miniaturas. La cuenta gratuita da 50 créditos al día y Google AI
-Pro añade 1000 al mes; un clip de 720p gasta 3 por segundo. El sonido de los clips no se usa.
-
-## Clips de vídeo con IA de Google (de pago, opcional)
-
-Usa Gemini Omni Flash 1.2, el sucesor de Veo en la API de Google. Cuesta unos 0,07 dólares por segundo en 720p y 0,105 en 1080p.
-
-1. Entra en <https://aistudio.google.com/apikey>, crea una clave y pulsa **Set up billing** en su proyecto. Google puede pedir una
-   recarga mínima de 5 dólares.
-2. En **Spend**, pon también un **Monthly spend cap**: es el límite que aplica Google.
-3. En Termux: `bash conectar_google.sh`. Pega la clave, elige tu tope mensual y vuelve a abrir el programa con `bash iniciar.sh`.
-
-Al producir eliges las 4 escenas clave, todas o ninguna, y ves el precio antes de autorizarlo. Un clip a medias o sin respuesta
-cuenta como gastado y no se repite solo. El tope del programa es un cálculo con la tarifa publicada: el cobro real está en tu
-cuenta de Google.
-
-En redes sociales, activa la etiqueta de contenido con IA.
-
-## Voz ElevenLabs (de pago, opcional)
-
-`bash conectar_elevenlabs.sh` guarda tu clave en `.env`. Al crearla en ElevenLabs, dale permiso para texto a voz y para leer
-voces, y ponle un límite de créditos. Nunca se usa sola: hay que elegirla en Ajustes, y antes de producir se avisa del gasto
-máximo. Las frases ya creadas no se vuelven a pagar.
 
 ## Costes y privacidad
 
@@ -102,7 +76,7 @@ máximo. Las frases ya creadas no se vuelven a pagar.
 | FFmpeg, voces Kokoro, Piper y eSpeak, música CC0 y efectos integrados | Gratis | No |
 | Fotos de Wikimedia Commons (opcional) | Gratis, con licencia libre | Sí, unas pocas palabras de búsqueda por escena |
 | Imágenes con IA de Cloudflare (opcional) | Gratis hasta la cuota diaria, con cuenta propia | Sí, la descripción visual de cada escena |
-| Escenas 3D programadas (Three.js) | Gratis, las dibuja el propio teléfono | No |
+| Animación 3D de fotos (Depth Anything V2 Small, Apache 2.0) y escenarios 3D (Three.js) | Gratis, las dibuja el propio teléfono | No |
 | Clips con IA de Google (opcional) | **De pago**: por segundo de vídeo, con permiso y tope mensual | Sí, la descripción visual de las escenas elegidas |
 | Voz ElevenLabs (opcional) | **De pago**: gasta créditos de tu cuenta | Sí, la narración |
 | Voz Edge (opcional, desactivada) | Gratis, servicio no oficial | Sí, el texto del guion va a Microsoft |

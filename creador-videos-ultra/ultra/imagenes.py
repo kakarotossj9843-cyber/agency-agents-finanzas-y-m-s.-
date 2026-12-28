@@ -190,7 +190,8 @@ def texto_creditos(base, escenas):
     for e in escenas:
         f = fichas.get(e["id"])
         usados = {e.get("asset"), e.get("asset_vertical"), e.get("asset_horizontal")}
-        tierra = tierra or tresd.mundo(e)[0] == "globo" and any("_3d" in str(x) for x in usados)
+        usados |= {g["foto"] for g in pack._dicc(e.get("foto3d")).values() if g["clip"] in usados}
+        tierra = tierra or tresd.mundo(e)[0] == "globo" and any(re.search(r"_3d\d", str(x)) for x in usados)
         clip = clip or any("_clipia" in str(x) for x in usados)
         if f and f.get("ia"):
             ia = ia or bool(usados & set(f["archivos"]))

@@ -12,6 +12,7 @@ Panel web ──► API FastAPI ──► Orquestador (cola en SQLite, 1 tarea) 
 | `pack.py` | Leer, validar e importar packs; texto del encargo para ChatGPT |
 | `proyectos.py` | Crear, duplicar, archivar, recuperar, subir recursos |
 | `imagenes.py` | Fotos libres de Wikimedia Commons, sin repetir, con créditos |
+| `profundidad.py` | Mapa de profundidad de una foto (Depth Anything V2 Small con onnxruntime), guardado en `trabajo/prof` |
 | `tresd.py`, `web/3d/mundos.js` | Escenas 3D: el navegador dibuja con WebGL y el servidor monta el clip exacto |
 | `clips.py` | Clips de vídeo con Gemini Omni Flash: autorización, tope mensual y registro de gastos |
 | `eleven.py` | Voz ElevenLabs opcional, con caché de frases pagadas |

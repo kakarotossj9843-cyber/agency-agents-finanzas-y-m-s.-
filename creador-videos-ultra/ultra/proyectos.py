@@ -152,6 +152,8 @@ def ficha(pid):
                 rutas = {c: pack.ruta_asset(base, e.get(c)) for c in ("asset", "asset_vertical", "asset_horizontal")}
                 p["escenas"].append({
                     "mundo": tresd.mundo(e)[0] or tresd.proponer(e)["type"],
+                    "foto": {v[0]: ("animada" if a else "quieta") if r else "" for f, v in config.FORMATOS.items()
+                             for r, a in [tresd.foto_de(base, e, f)]},
                     "prompt_video": clips.prompt_de(e, contenido["edicion"]), "clip_s": clips.segundos(e),
                     **{k: e[k] for k in ("id", "duration", "narration", "on_screen_text", "visual_prompt", "camera",
                                          "transition")},

@@ -42,7 +42,7 @@ Formato de intercambio entre ChatGPT y el motor. Se entrega de dos maneras equiv
 ```
 
 - `search_query`: búsquedas para las fotos automáticas, de la más concreta a la más general, separadas por `|`.
-- `world3d`: escena 3D animada en lugar de imagen, por ejemplo `{"type": "oceano", "hora": "noche", "tormenta": true}`. Tipos: `oceano`, `fondo_marino`, `globo`, `montanas`, `ciudad`, `espacio`, `particulas`. El encargo para ChatGPT detalla los extras de cada uno.
+- `world3d`: escena 3D animada en lugar de imagen, por ejemplo `{"type": "oceano", "hora": "noche", "tormenta": true}`. Tipos: `oceano`, `fondo_marino`, `globo`, `montanas`, `ciudad`, `desierto`, `playa`, `espacio`, `particulas`. El encargo para ChatGPT detalla los extras de cada uno.
 - `asset_vertical` y `asset_horizontal` tienen prioridad en su formato. Con `asset` basta.
 - `foreground` es un PNG con transparencia que se mueve distinto que el fondo y crea profundidad.
 - `narration_audio` sustituye a la voz sintética en esa escena.

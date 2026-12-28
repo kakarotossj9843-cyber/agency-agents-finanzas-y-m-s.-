@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
-from . import __version__, clips, config, db, eleven, ff, ia, imagenes, pack, proyectos, tresd, voz
+from . import __version__, clips, config, db, eleven, ff, ia, imagenes, pack, profundidad, proyectos, tresd, voz
 from .orquestador import Orquestador
 
 LOCALES = {"127.0.0.1", "localhost", "::1", "[::1]"}
@@ -70,7 +70,7 @@ def _error(codigo):
 
 app.add_exception_handler(proyectos.NoExiste, _error(404))
 app.add_exception_handler(proyectos.Ocupado, _error(409))
-for _c in (clips.ErrorClip, eleven.ErrorEleven, ia.ErrorIA, imagenes.SinRed, pack.ErrorPack, voz.ErrorVoz, ff.ErrorFF, ValueError):
+for _c in (clips.ErrorClip, eleven.ErrorEleven, ia.ErrorIA, imagenes.SinRed, pack.ErrorPack, profundidad.ErrorFoto, voz.ErrorVoz, ff.ErrorFF, ValueError):
     app.add_exception_handler(_c, _error(400))
 
 
@@ -309,6 +309,20 @@ def plan_3d(pid: str, d: dict = Body(...)):
     return tresd.plan(pid, a["calidad"], a["formatos"], ff.Ejecutor(), d.get("escena") or None, tipo, d.get("excluir") or ())
 
 
+@app.post("/api/proyectos/{pid}/3d/fotos")
+def plan_fotos(pid: str, d: dict = Body(...)):
+    """Fotos por animar: todas las que siguen quietas o, si se indica, la de una escena."""
+    a = {**db.ajustes(), **_limpiar_opciones({k: d[k] for k in ("calidad", "formatos") if k in d})}
+    return tresd.plan_fotos(pid, a["calidad"], a["formatos"], ff.Ejecutor(), d.get("escena") or None)
+
+
+@app.get("/api/proyectos/{pid}/3d/foto/{escena}/{lado}/{que}")
+def foto_3d(pid: str, escena: str, lado: str, que: str):
+    """La foto original de una escena o su mapa de profundidad."""
+    proyectos.obtener(pid)
+    return FileResponse(tresd.archivo_foto(pid, escena, lado, que, ff.Ejecutor()), headers={"Cache-Control": "no-cache"})
+
+
 @app.post("/api/proyectos/{pid}/3d/cuadros")
 async def cuadros_3d(pid: str, req: Request, escena: str, lado: str, desde: int, n: int):
     datos = bytearray()
@@ -323,7 +337,13 @@ async def cuadros_3d(pid: str, req: Request, escena: str, lado: str, desde: int,
 @app.post("/api/proyectos/{pid}/3d/cerrar")
 def cerrar_3d(pid: str, d: dict = Body(...)):
     return {"archivo": tresd.cerrar(pid, str(d.get("escena")), str(d.get("lado")), int(d.get("total") or 0),
-                                    int(d.get("fps") or 0), ff.Ejecutor())}
+                                    int(d.get("fps") or 0), ff.Ejecutor(), bool(d.get("foto")), d.get("tambien") or ())}
+
+
+@app.post("/api/proyectos/{pid}/3d/quitar")
+def quitar_3d(pid: str, d: dict = Body(...)):
+    tresd.quitar(pid, str(d.get("escena")))
+    return {"ok": True}
 
 
 def _zip_temporal(escribir, nombre):

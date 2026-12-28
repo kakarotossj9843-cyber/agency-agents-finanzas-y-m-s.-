@@ -425,7 +425,7 @@ cómo se mueve la cámara, lugar, luz y encuadre, en un solo plano continuo, sin
     else:
         visual = f"""- "world3d" (opcional): si la escena encaja con uno de estos mundos 3D animados, añádelo y no generes su imagen. Ejemplo: \
 {{"type": "oceano", "hora": "noche"}}. Tipos: oceano (barco), fondo_marino (cable, ancla), globo (lugares: [[lat, lon]], \
-rutas: [[[lat, lon], [lat, lon]]]), montanas (nieve), ciudad (inundada, lluvia), espacio (anillos, color), particulas (color). \
+rutas: [[[lat, lon], [lat, lon]]]), montanas (nieve), ciudad (inundada, lluvia), desierto, playa, espacio (anillos, color), particulas (color). \
 Los extras son true o false; todos admiten hora (dia, atardecer, noche) y tormenta.
 - "clip": true en las 4 escenas donde más importe el movimiento, incluida la primera. En ellas añade "video_prompt": en \
 inglés, qué se mueve, cómo se mueve la cámara, lugar y luz, en un solo plano y sin diálogos.

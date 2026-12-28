@@ -5,7 +5,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import pytest
 from conftest import esperar
 
-from ultra import config, eleven, ff, pack, tresd
+from ultra import config, eleven, ff, pack, profundidad, tresd
 
 
 def escena(**k):
@@ -17,6 +17,8 @@ def escena(**k):
     ("A cargo ship in a storm on the open ocean", "oceano", {"tormenta": True}),
     ("Las calles de la ciudad quedaron inundadas", "ciudad", {"inundada": True}),
     ("Snow over the Andes mountains", "montanas", {"nieve": True}),
+    ("Dunas del desierto de Sechura", "desierto", {}),
+    ("Una playa con palmeras", "playa", {}),
     ("Tres consejos para ahorrar", "particulas", {})])
 def test_propone_mundo(texto, tipo, extra):
     assert tresd.proponer(escena(visual_prompt=texto)) == {"type": tipo, **extra}
@@ -66,6 +68,42 @@ def test_del_plan_al_video(cliente):
     assert "NASA" in p["resultado"]["creditos"]
     uno = c.post(f"/api/proyectos/{pid}/3d/plan", json={**op, "escena": "s1", "tipo": "ciudad"}).json()["clips"]
     assert [k["tipo"] for k in uno] == ["ciudad"] * 2
+
+
+def test_animar_la_propia_foto_y_deshacerlo(cliente, medios, monkeypatch):
+    c = cliente
+    c.put("/api/ajustes", json={"voz_proveedor": "ninguna"})
+    pid = c.post("/api/proyectos", json={"tema": "Pato"}).json()["id"]
+    c.post(f"/api/proyectos/{pid}/pack-texto", json={"texto": json.dumps({"project": {"title": "Pato"}, "scenes": [
+        {"id": "s1", "duration": 1, "camera": "zoom_in"}, {"id": "s2", "duration": 1, "world3d": {"type": "globo"}}]})})
+    base = config.PROYECTOS / pid / "pack"
+    (base / "assets").mkdir(exist_ok=True)
+    (base / "assets" / "pato.png").write_bytes((medios / "alta.png").read_bytes())
+    pack.fijar(base, "s1", {"asset": "assets/pato.png"})
+    op, u = {"calidad": "borrador", "formatos": ["9:16", "16:9"]}, f"/api/proyectos/{pid}/3d/"
+    r = c.post(u + "fotos", json=op)  # sin el modelo se explica qué hacer
+    assert r.status_code == 400 and "instalar.sh" in r.json()["detail"]
+    monkeypatch.setattr(profundidad, "motivo", lambda: None)
+    assert c.post(u + "fotos", json={**op, "escena": "s2"}).status_code == 400
+    clips = c.post(u + "fotos", json=op).json()["clips"]
+    assert [(k["escena"], k["lado"], k["tambien"], k["tipo"]) for k in clips] == [("s1", "vertical", ["horizontal"], "foto")]
+    k = clips[0]
+    assert c.get(k["params"]["foto"]).content[:3] == b"\xff\xd8\xff"
+    fs = _jpegs(k["n"], f"{k['w']}x{k['h']}")
+    assert c.post(u + "cuadros", params={"escena": "s1", "lado": "vertical", "desde": 0, "n": k["n"]},
+                  content=b"".join(fs)).status_code == 200
+    r = c.post(u + "cerrar", json={"escena": "s1", "lado": "vertical", "total": k["n"], "fps": 30, "foto": True,
+                                   "tambien": k["tambien"]})
+    assert r.status_code == 200, r.text
+
+    def s1():
+        return c.get(f"/api/proyectos/{pid}").json()["escenas"][0]
+    assert s1()["foto"] == {"vertical": "animada", "horizontal": "animada"}
+    assert s1()["archivos"]["asset_horizontal"].endswith("s1_3dfoto1_vertical.mp4")
+    assert c.post(u + "fotos", json=op).json()["clips"] == []
+    assert len(c.post(u + "fotos", json={**op, "escena": "s1"}).json()["clips"]) == 1  # se rehace desde la foto original
+    assert c.post(u + "quitar", json={"escena": "s1"}).status_code == 200
+    assert s1()["foto"]["vertical"] == "quieta" and s1()["archivos"]["asset_vertical"] == "pato.png"
 
 
 def test_rutas_y_archivos_protegidos(cliente):

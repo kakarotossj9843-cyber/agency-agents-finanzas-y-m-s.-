@@ -4,14 +4,16 @@ import re
 import threading
 import unicodedata
 
-from . import config, db, ff, pack, proyectos, render, voz
+from . import config, db, ff, pack, profundidad, proyectos, render, voz
 
 MUNDOS = {
     "fondo_marino": r"submarin|fondo (?:marino|del mar|oceanico)|cables?\b|anclas?\b|undersea|underwater|seabed|seafloor|anchor",
-    "oceano": r"\bmar(?:es)?\b|ocean|barcos?\b|buques?\b|\bolas\b|naveg|puerto|costa\b|playa|\bships?\b|\bsea\b|waves?\b|coast|beach",
+    "oceano": r"\bmar(?:es)?\b|ocean|barcos?\b|buques?\b|\bolas\b|naveg|puerto|costa\b|\bships?\b|\bsea\b|waves?\b|coast",
     "ciudad": r"ciudad|calles?\b|edificio|avenida|urban|inunda|\bcity\b|streets?\b|building|skyline|flood",
     "globo": r"\bmundo\b|mundial|global|continente|pais(?:es)?\b|\bmapa\b|planeta tierra|\bearth\b|\bglobe\b|world|\bmap\b",
     "montanas": r"montan|\bandes\b|cordillera|sierra|cerros?\b|valle|mountain|valley|glaciar|glacier",
+    "desierto": r"desiert|\bdunas?\b|\bdunes?\b|desert\b",
+    "playa": r"playa|palmeras?\b|orilla del mar|beach|palm trees?",
     "espacio": r"espacio exterior|galaxia|estrellas?\b|planetas?\b|cosmos|universo|galax|\bspace\b|planets?\b|nebula|universe",
     "particulas": r"abstract"}
 SI_NO = ("barco", "tormenta", "lluvia", "cable", "ancla", "inundada", "nieve", "anillos", "submarino")
@@ -108,6 +110,81 @@ def plan(pid, calidad, formatos, ej, escena=None, tipo=None, excluir=()):
     return {"fps": int(aj["fps"]), "clips": clips}
 
 
+# --- fotos animadas: la propia imagen de la escena, con la cámara moviéndose dentro de ella ---
+def foto_de(base, e, formato):
+    """(foto que usa la escena en ese formato, si ya está animada). La foto original se conserva siempre."""
+    v = pack.visual(base, e, formato)
+    if v is None or v.suffix.lower() in config.IMAGENES:
+        return v, False
+    for g in pack._dicc(e.get("foto3d")).values():
+        if pack._dicc(g).get("clip") == f"assets/{v.name}" and (f := pack.ruta_asset(base, g.get("foto"))):
+            return f, True
+    return None, False
+
+
+def plan_fotos(pid, calidad, formatos, ej, escena=None):
+    """Clips que mueven la cámara dentro de cada foto. Con `escena` se rehace aunque ya estuviera animada."""
+    proyectos.libre(pid)
+    if m := profundidad.motivo():
+        raise profundidad.ErrorFoto(f"No se puede animar la foto: {m}")
+    carpeta, aj = proyectos.carpeta(pid), db.ajustes()
+    base, cvoz = carpeta / "pack", carpeta / "trabajo" / "voz"
+    p = pack.cargar(base)
+    pendientes = []
+    for i, e in enumerate(p["escenas"]):
+        if escena and e["id"] != escena:
+            continue
+        grupos = {}
+        for f in formatos:
+            foto, hecha = foto_de(base, e, f)
+            if foto is None or hecha and not escena:
+                continue
+            v = ff.sondear(foto, ej=ej)["video"]
+            # una foto alta en un vídeo ancho se dibuja en vertical y el montaje le pone el fondo desenfocado
+            alta = f == "16:9" and v["h"] > v["w"] * 1.2
+            grupos.setdefault((foto, "9:16" if alta else f), []).append(config.FORMATOS[f][0])
+        pendientes += [(i, e, foto, f, lados) for (foto, f), lados in grupos.items()]
+    if not pendientes:
+        if escena:
+            raise ValueError("Esta escena no tiene una foto que animar. Sube o busca una primero.")
+        return {"fps": aj["fps"], "clips": []}
+    cvoz.mkdir(parents=True, exist_ok=True)
+    voces = [voz.locutar(base, e, aj, cvoz, ej) for e in p["escenas"]]
+    tiempo = render.planificar(p, voces, int(aj["fps"]))["escenas"]
+    clips = []
+    for i, e, foto, f, lados in pendientes:
+        w, h = config.medidas(f, calidad)
+        foco, dado = render._foco(e["editing"])
+        url = f"/api/proyectos/{pid}/3d/foto/{e['id']}/{lados[0]}/"
+        par = {"foto": url + "foto", "prof": url + "prof", "camara": e["camera"],
+               "fuerza": min(1.6, max(0.4, pack._numero(e["editing"].get("intensity"), 1.0)))}
+        clips.append({"escena": e["id"], "lado": lados[0], "tambien": lados[1:], "tipo": "foto", "w": w, "h": h,
+                      "params": {**par, "foco": foco} if dado else par, "n": tiempo[i]["n"], "semilla": i + 1})
+    return {"fps": int(aj["fps"]), "clips": clips}
+
+
+def archivo_foto(pid, escena, lado, que, ej):
+    base = proyectos.carpeta(pid) / "pack"
+    e = next((x for x in pack.cargar(base)["escenas"] if x["id"] == escena), None)
+    formato = next((f for f, v in config.FORMATOS.items() if v[0] == lado), None)
+    foto = foto_de(base, e, formato)[0] if e and formato else None
+    if not foto:
+        raise proyectos.NoExiste("La escena no tiene foto")
+    return profundidad.preparar(foto, proyectos.carpeta(pid) / "trabajo" / "prof", ej, que == "prof")
+
+
+def quitar(pid, escena):
+    """Vuelve a la foto original, sin animar."""
+    proyectos.libre(pid)
+    base = proyectos.carpeta(pid) / "pack"
+    e = next((x for x in pack.cargar(base)["escenas"] if x["id"] == escena), None)
+    if not e:
+        raise proyectos.NoExiste("La escena no existe")
+    d = {f"asset_{k}": g["foto"] for k, g in pack._dicc(e.get("foto3d")).items() if e.get(f"asset_{k}") == g["clip"]}
+    pack.fijar(base, escena, {**d, "foto3d": {}})
+    proyectos.tocar(pid)
+
+
 def _temporal(pid, escena, lado):
     base = proyectos.carpeta(pid) / "pack"
     if lado not in ("vertical", "horizontal") or escena not in {e["id"] for e in pack.cargar(base)["escenas"]}:
@@ -130,17 +207,17 @@ def anadir(pid, escena, lado, desde, n, datos):
         _recibidos[tmp] = desde + n
 
 
-def cerrar(pid, escena, lado, total, fps, ej):
+def cerrar(pid, escena, lado, total, fps, ej, foto=False, tambien=()):
     """Convierte los fotogramas en un clip y lo enlaza con la escena."""
     proyectos.libre(pid)
     base, tmp = _temporal(pid, escena, lado)
     if not 0 < total <= 60 * 130 or fps not in (24, 25, 30) or _recibidos.get(tmp) != total:
         raise ValueError("Faltan fotogramas; vuelve a dibujar la escena")
     (base / "assets").mkdir(exist_ok=True)
-    k = 1
-    while (base / "assets" / f"{escena}_3d{k}_{lado}.mp4").exists():
+    k, marca = 1, "3dfoto" if foto else "3d"
+    while (base / "assets" / f"{escena}_{marca}{k}_{lado}.mp4").exists():
         k += 1
-    sal = base / "assets" / f"{escena}_3d{k}_{lado}.mp4"
+    sal = base / "assets" / f"{escena}_{marca}{k}_{lado}.mp4"
     ej.ffmpeg(["-f", "mjpeg", "-framerate", fps, "-i", tmp, "-vf", f"scale={render.A709},format=yuv420p",
                "-frames:v", total, "-c:v", "libx264", "-preset", "veryfast", "-crf", 16, "-g", fps, "-bf", 0,
                "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", "-an",
@@ -148,7 +225,14 @@ def cerrar(pid, escena, lado, total, fps, ej):
     if abs(ff.sondear(sal)["duracion"] - total / fps) > 0.6 / fps:
         sal.unlink()
         raise ValueError("El clip 3D salió incompleto; vuelve a dibujar la escena")
-    pack.asignar_varios(base, escena, {f"asset_{lado}": sal.name})
+    lados, extra = {lado, *(x for x in tambien if x in ("vertical", "horizontal"))}, {}
+    if foto:
+        e = next(x for x in pack.cargar(base)["escenas"] if x["id"] == escena)
+        original = {v[0]: foto_de(base, e, f)[0] for f, v in config.FORMATOS.items()}
+        extra["foto3d"] = {**pack._dicc(e.get("foto3d")), **{
+            x: {"clip": f"assets/{sal.name}", "foto": f"assets/{original[x].relative_to((base / 'assets').resolve())}"}
+            for x in lados if original[x]}}
+    pack.fijar(base, escena, {**{f"asset_{x}": f"assets/{sal.name}" for x in lados}, **extra})
     _recibidos.pop(tmp, None)
     tmp.unlink(missing_ok=True)
     proyectos.tocar(pid)

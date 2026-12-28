@@ -11,11 +11,15 @@ Funciona dentro del teléfono, sin cuentas, sin claves y sin coste.
 2. Abre Termux y pega esto:
 
 ```bash
+pkg upgrade -y
 pkg install -y git
 git clone https://github.com/kakarotossj9843-cyber/agency-agents-finanzas-y-m-s.-.git ultra
 cd ultra/creador-videos-ultra
 bash instalar.sh
 ```
+
+El primer paso actualiza Termux. Si sale `CANNOT LINK EXECUTABLE "ffmpeg"`, es que quedaron paquetes viejos: repite
+`pkg upgrade -y` y `bash instalar.sh`.
 
 Se descargan unos 63 MB de voz natural en español. Hace falta conexión solo para instalar.
 
